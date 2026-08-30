@@ -109,6 +109,46 @@ business logic. Read the one for the framework you're about to use:
 - [NestJS](templates/frameworks/nestjs/README.md)
 - [C++](templates/frameworks/cpp/README.md)
 
+## How to use `openapi.yaml`
+
+Each problem's `openapi.yaml` is the canonical contract every framework
+implementation must conform to. You can use it before, during, and instead
+of writing real backend code:
+
+**1. Preview it as readable docs (Swagger/Redoc UI)**
+```bash
+npx @redocly/cli preview-docs problems/0001-crud-todo-api/openapi.yaml
+```
+Or paste the file into https://editor.swagger.io for a zero-install look.
+
+**2. Lint/validate it before implementing against it**
+```bash
+npx @redocly/cli lint problems/0001-crud-todo-api/openapi.yaml
+```
+Catches malformed specs early. Redocly's default ruleset is stricter than
+bare OpenAPI validity (it'll also flag missing `operationId`s, missing
+`security` schemes, etc.) — those are style nits, not blockers.
+
+**3. Mock a fake server from it — test clients before any backend exists**
+```bash
+npx @stoplight/prism-cli mock problems/0001-crud-todo-api/openapi.yaml
+# serves on http://127.0.0.1:4010, validates every request/response against the spec
+```
+Useful for building a Postman collection, a frontend, or integration tests
+against the *contract* while you haven't written (or are mid-writing) the
+real implementation. Prism logs whether each request passed spec
+validation, catching contract mismatches immediately.
+
+**4. Cross-check a real implementation's generated spec against the canonical one**
+- FastAPI auto-generates `/openapi.json` from your Pydantic models — diff it
+  against the problem's `openapi.yaml`.
+- Spring Boot + springdoc-openapi serves `/swagger-ui.html` the same way.
+- Postman: File → Import → point at the `openapi.yaml` path to get every
+  endpoint as a ready-made request collection instantly.
+
+See `docs/api-spec-guidelines.md` for the conventions (error envelope,
+pagination shape, ID/timestamp formats) every spec follows.
+
 ## How to add a new problem
 
 ```
