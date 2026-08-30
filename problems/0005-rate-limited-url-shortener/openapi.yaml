@@ -1,0 +1,130 @@
+openapi: 3.0.3
+info:
+  title: 0005 - Rate-Limited URL Shortener
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: urls
+paths:
+  /urls:
+    post:
+      tags: [urls]
+      summary: Create a short URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateUrlRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShortUrl" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /urls/{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [urls]
+      summary: Get short URL metadata
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShortUrl" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+    delete:
+      tags: [urls]
+      summary: Delete a short URL
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /{code}:
+    parameters:
+      - name: code
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [urls]
+      summary: Redirect to the original URL
+      responses:
+        "302":
+          description: Redirect
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410": { $ref: "#/components/responses/Gone" }
+
+components:
+  schemas:
+    ShortUrl:
+      type: object
+      properties:
+        code: { type: string }
+        short_url: { type: string, format: uri }
+        original_url: { type: string, format: uri }
+        clicks: { type: integer }
+        expires_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+      required: [code, short_url, original_url, clicks, created_at]
+    CreateUrlRequest:
+      type: object
+      properties:
+        url: { type: string, format: uri }
+        custom_alias:
+          type: string
+          pattern: "^[a-zA-Z0-9-_]{3,30}$"
+        expires_at: { type: string, format: date-time, nullable: true }
+      required: [url]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Invalid URL or alias format
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Custom alias already taken
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Short URL not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Gone:
+      description: Short URL has expired
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    TooManyRequests:
+      description: Rate limit exceeded
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }

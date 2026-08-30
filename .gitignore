@@ -1,0 +1,45 @@
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# --- Java / Spring Boot ---
+target/
+*.class
+!.mvn/wrapper/maven-wrapper.jar
+
+# --- Go ---
+/bin/
+*.exe
+*.test
+
+# --- Python / FastAPI ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+*.egg-info/
+
+# --- Node / NestJS ---
+node_modules/
+dist/
+npm-debug.log*
+pnpm-lock.yaml.bak
+
+# --- C++ ---
+build/
+cmake-build-*/
+*.o
+*.obj
+
+# --- Env / secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Docker ---
+*.pid
