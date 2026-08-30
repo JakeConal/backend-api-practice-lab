@@ -95,6 +95,20 @@ references (notes, commits, branches) stable.
    cache, or message broker — a `docker-compose.yml` per implementation
    should bring up the service plus its infra dependencies.
 
+## Initializing a framework implementation
+
+Each `templates/frameworks/<name>/README.md` now includes a **Project
+Initialization** section (exact init commands/CLI flags) and a
+**Pre-implementation checklist** (health-check route, DB/cache wiring,
+test harness, Swagger/OpenAPI wiring) to run through *before* writing real
+business logic. Read the one for the framework you're about to use:
+
+- [Spring Boot](templates/frameworks/spring-boot/README.md)
+- [Go](templates/frameworks/go/README.md)
+- [FastAPI](templates/frameworks/fastapi/README.md)
+- [NestJS](templates/frameworks/nestjs/README.md)
+- [C++](templates/frameworks/cpp/README.md)
+
 ## How to add a new problem
 
 ```

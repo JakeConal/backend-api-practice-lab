@@ -48,3 +48,59 @@ fastapi/
 
 - Python 3.11+, FastAPI latest stable, `uv` or `pip-tools` for dependency
   management (document choice in the implementation's own README).
+
+## Project Initialization
+
+Using `uv` (recommended — fast, lockfile-based):
+```bash
+mkdir -p problems/NNNN-slug/implementations/fastapi
+cd problems/NNNN-slug/implementations/fastapi
+
+uv init --python 3.11 --name NNNN-slug
+uv add fastapi "uvicorn[standard]" pydantic-settings
+
+# add per problem as needed:
+uv add sqlalchemy alembic psycopg[binary]     # database-integration problems
+uv add "python-jose[cryptography]" passlib[bcrypt]  # auth problems
+uv add redis                                   # caching/rate-limiting problems
+uv add --dev pytest pytest-asyncio httpx
+```
+
+Or with plain `venv` + `pip`:
+```bash
+python -m venv .venv
+source .venv/Scripts/activate   # git-bash on Windows; use .venv\Scripts\activate.bat for cmd
+pip install fastapi "uvicorn[standard]" pydantic-settings
+pip freeze > requirements.txt
+```
+
+Scaffold the folders and a minimal health check before real logic:
+```bash
+mkdir -p app/api/v1/routers app/schemas app/services app/models app/core app/db tests
+```
+```python
+# app/main.py
+from fastapi import FastAPI
+
+app = FastAPI(title="NNNN-slug")
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+```
+
+### Pre-implementation checklist
+
+1. `uv run uvicorn app.main:app --reload` (or `uvicorn app.main:app --reload`
+   in the activated venv) — confirm `GET /health` responds and
+   `/docs` (Swagger UI) loads before writing real endpoints.
+2. Add `app/core/config.py` with a `pydantic-settings` `BaseSettings` class
+   reading from `.env`; commit a `.env.example`, never a real `.env`.
+3. If the problem needs a DB, wire `app/db/session.py` (SQLAlchemy engine)
+   + `alembic init app/db/migrations`, confirm `alembic upgrade head` runs
+   against a local/dockerized Postgres before modeling real tables.
+4. Add `tests/conftest.py` with a `TestClient` fixture and one placeholder
+   test hitting `/health`, confirm `pytest` passes green.
+5. Only then build routers/schemas/services against the problem's
+   `openapi.yaml`, and periodically diff FastAPI's generated `/openapi.json`
+   against the canonical spec.

@@ -46,3 +46,47 @@ spring-boot/
 ## Defaults
 
 - Java 21, Spring Boot 3.3.x, Maven wrapper (`./mvnw`) committed.
+
+## Project Initialization
+
+Run from inside the problem's `implementations/spring-boot/` folder (create
+it first: `mkdir -p problems/NNNN-slug/implementations/spring-boot`).
+
+**Option A — Spring Initializr CLI (`curl`, no local install needed):**
+```bash
+cd problems/NNNN-slug/implementations/spring-boot
+curl https://start.spring.io/starter.zip \
+  -d type=maven-project \
+  -d language=java \
+  -d bootVersion=3.3.4 \
+  -d javaVersion=21 \
+  -d groupId=com.practice \
+  -d artifactId=NNNN-slug \
+  -d name=NNNN-slug \
+  -d packageName=com.practice.NNNNslug \
+  -d dependencies=web,validation,data-jpa,postgresql,lombok,testcontainers,springdoc-openapi-starter-webmvc-ui \
+  -o project.zip
+unzip project.zip && rm project.zip
+```
+Adjust `dependencies=` per problem (e.g. add `security`, `oauth2-resource-server`
+for auth problems; drop `data-jpa,postgresql` if in-memory only).
+
+**Option B — Spring Boot CLI / IDE:** use IntelliJ's "New Project → Spring
+Initializr" wizard with the same settings, or `spring init` if the Spring
+Boot CLI is installed.
+
+### Pre-implementation checklist
+
+1. `chmod +x mvnw` (and strip CRLF if the zip was extracted on Windows:
+   `sed -i 's/\r$//' mvnw`).
+2. `./mvnw clean verify` — confirm the generated skeleton builds and the
+   placeholder test passes before writing any real code.
+3. Add a trivial `GET /health` (or rely on Actuator's `/actuator/health`
+   via the `spring-boot-starter-actuator` dependency) — verify the app
+   boots and responds before implementing business logic.
+4. Copy `docker-compose.yml` here if the problem needs Postgres/Redis/etc.,
+   point `application.yml`'s datasource at it, confirm `./mvnw spring-boot:run`
+   connects successfully.
+5. Wire `springdoc-openapi` and confirm `/swagger-ui.html` comes up.
+6. Only then start implementing controllers/services/repositories against
+   the problem's `openapi.yaml`.

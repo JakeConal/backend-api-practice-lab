@@ -50,3 +50,75 @@ cpp/
 
 - C++20, CMake 3.25+, Conan or vcpkg for dependencies (document choice per
   implementation).
+
+## Project Initialization
+
+Using vcpkg (recommended on Windows — integrates cleanly with CMake/MSVC):
+```bash
+mkdir -p problems/NNNN-slug/implementations/cpp
+cd problems/NNNN-slug/implementations/cpp
+
+# one-time, if vcpkg isn't already installed on this machine:
+# git clone https://github.com/microsoft/vcpkg C:/tools/vcpkg
+# C:/tools/vcpkg/bootstrap-vcpkg.bat
+
+mkdir -p include/NNNN_slug/{controllers,services,repositories,dto,errors} src tests
+
+cat > vcpkg.json <<'EOF'
+{
+  "name": "NNNN-slug",
+  "version": "0.1.0",
+  "dependencies": ["crow", "nlohmann-json", "catch2"]
+}
+EOF
+```
+
+Minimal `CMakeLists.txt` + `src/main.cpp` to verify the toolchain before
+real logic:
+```cmake
+cmake_minimum_required(VERSION 3.25)
+project(NNNN_slug CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Crow CONFIG REQUIRED)
+find_package(nlohmann_json CONFIG REQUIRED)
+
+add_executable(app src/main.cpp)
+target_link_libraries(app PRIVATE Crow::Crow nlohmann_json::nlohmann_json)
+```
+```cpp
+// src/main.cpp
+#include <crow.h>
+
+int main() {
+    crow::SimpleApp app;
+    CROW_ROUTE(app, "/health")([]{ return crow::json::wvalue{{"status", "ok"}}; });
+    app.port(8080).multithreaded().run();
+}
+```
+
+Configure + build against the vcpkg toolchain:
+```bash
+cmake -B build -S . -DCMAKE_TOOLCHAIN_FILE=C:/tools/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build build
+./build/app        # or build/Debug/app.exe on MSVC multi-config generators
+```
+
+### Pre-implementation checklist
+
+1. `cmake --build build` succeeds clean, `./build/app` starts, and
+   `curl localhost:8080/health` responds before writing real routes.
+2. Add a `tests/` target linking Catch2, write one placeholder test, and
+   confirm `ctest` (or the built test binary) runs green.
+3. If the problem needs Postgres, add `libpqxx` to `vcpkg.json` and wire a
+   thin `IResourceRepository` interface + a real impl before writing
+   business logic — confirm it can connect to a local/dockerized Postgres
+   with a trivial `SELECT 1` before modeling real tables.
+4. Wire `nlohmann::json` (de)serialization for one DTO end-to-end (parse a
+   request body, echo it back) to confirm the JSON plumbing works.
+5. Set up centralized error handling (Crow custom error handlers or a
+   catch-all around route bodies) mapping to the shared error envelope
+   before writing multiple endpoints, so it's consistent from the start.
+6. Only then implement controllers/services/repositories against the
+   problem's `openapi.yaml`.

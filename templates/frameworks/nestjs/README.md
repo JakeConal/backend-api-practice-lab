@@ -50,3 +50,49 @@ nestjs/
 
 - Node 20 LTS, Nest 10.x, npm or pnpm (document choice in the
   implementation's own README).
+
+## Project Initialization
+
+```bash
+mkdir -p problems/NNNN-slug/implementations
+cd problems/NNNN-slug/implementations
+
+npx @nestjs/cli new nestjs --package-manager npm --skip-git
+cd nestjs
+
+# common extras as needed per problem:
+npm install class-validator class-transformer
+npm install @nestjs/config
+npm install @nestjs/swagger swagger-ui-express
+npm install @nestjs/typeorm typeorm pg          # database-integration problems
+npm install @nestjs/jwt passport passport-jwt @nestjs/passport  # auth problems
+npm install ioredis                              # caching/rate-limiting problems
+npm install --save-dev @types/passport-jwt supertest
+```
+
+Scaffold a first resource module (repeat per resource once real work starts):
+```bash
+nest g module modules/<resource>
+nest g controller modules/<resource>
+nest g service modules/<resource>
+```
+
+### Pre-implementation checklist
+
+1. `npm run start:dev` — confirm the default Nest hello-world route
+   (`GET /`) responds before touching anything.
+2. Add a `GET /health` controller and confirm it's reachable.
+3. Wire the global `ValidationPipe` in `main.ts`
+   (`app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))`)
+   and a global exception filter mapping to the shared error envelope —
+   set these up before writing feature DTOs so every new endpoint inherits
+   them automatically.
+4. Wire `@nestjs/swagger` (`SwaggerModule.setup('docs', app, document)`)
+   and confirm `/docs` loads.
+5. If the problem needs a DB/cache, copy a `docker-compose.yml` here,
+   `docker compose up -d`, configure `@nestjs/config` + `.env` (commit
+   `.env.example` only), and confirm the app connects on `start:dev`.
+6. `npm run test` and `npm run test:e2e` — confirm the generated
+   placeholder tests pass before writing real ones.
+7. Only then build out modules/controllers/services against the problem's
+   `openapi.yaml`.
