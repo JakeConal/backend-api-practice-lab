@@ -149,6 +149,29 @@ validation, catching contract mismatches immediately.
 See `docs/api-spec-guidelines.md` for the conventions (error envelope,
 pagination shape, ID/timestamp formats) every spec follows.
 
+## Using an AI agent to add new problems
+
+This repo ships an [`AGENTS.md`](AGENTS.md) — instructions for AI coding
+agents (Claude Code, Codex, Copilot, etc.) that work in this repository.
+Agents that support `AGENTS.md` auto-load it as project context; if yours
+doesn't, paste it into the prompt or point the agent at the file.
+
+Use it to generate new problems without doing the spec-writing by hand:
+
+```
+"Add a random new practice problem to this repo."
+"Add problem 0006 about webhook delivery with retries."
+"Generate the next 3 problems, favoring async/messaging concepts."
+```
+
+The agent will: pick the next free problem number, choose or use your
+topic, run `scripts/new_problem.sh`, fully write the README (all 9
+required sections + stretch goals) and `openapi.yaml`, validate the spec,
+update `docs/progress-tracker.md`, and commit — following the exact
+conventions in this README and `docs/`. It does **not** implement any
+solution code; it only authors the problem spec, same as problems
+0001-0005.
+
 ## How to add a new problem
 
 ```
