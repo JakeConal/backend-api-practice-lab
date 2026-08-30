@@ -1,7 +1,11 @@
 # API Backend Practice Lab
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A LeetCode/Codeforces-style practice repository for **backend API development** —
 problems first, framework implementations second.
+
+Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Why organize by problem, not by framework?
 
