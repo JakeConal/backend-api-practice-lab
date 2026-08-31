@@ -1,0 +1,9 @@
+{
+  "name": "scaffold",
+  "version": "0.1.0",
+  "dependencies": [
+    "crow",
+    "nlohmann-json",
+    "catch2"
+  ]
+}

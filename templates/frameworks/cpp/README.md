@@ -53,6 +53,16 @@ cpp/
 
 ## Project Initialization
 
+**Fastest path — copy the ready-made scaffold** (⚠️ not locally
+build-verified — no C++ toolchain was available when authoring it; see the
+warning in `templates/frameworks/cpp/scaffold/README.md`):
+```bash
+cp -r templates/frameworks/cpp/scaffold problems/NNNN-slug/implementations/cpp
+cd problems/NNNN-slug/implementations/cpp
+```
+
+**From scratch instead:**
+
 Using vcpkg (recommended on Windows — integrates cleanly with CMake/MSVC):
 ```bash
 mkdir -p problems/NNNN-slug/implementations/cpp

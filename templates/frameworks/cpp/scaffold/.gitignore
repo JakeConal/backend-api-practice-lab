@@ -1,0 +1,5 @@
+build/
+cmake-build-*/
+*.o
+*.obj
+vcpkg_installed/
