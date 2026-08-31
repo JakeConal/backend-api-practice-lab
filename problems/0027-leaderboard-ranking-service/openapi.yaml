@@ -1,0 +1,83 @@
+openapi: 3.0.3
+info:
+  title: 0027 - Leaderboard Ranking Service
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: leaderboards }]
+paths:
+  /leaderboards/{lbId}/scores/{playerId}:
+    parameters:
+      - { name: lbId, in: path, required: true, schema: { type: string } }
+      - { name: playerId, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [leaderboards]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ScoreRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RankedEntry" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [leaderboards]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RankedEntry" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /leaderboards/{lbId}/top:
+    parameters:
+      - { name: lbId, in: path, required: true, schema: { type: string } }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 10 } }
+    get:
+      tags: [leaderboards]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LeaderboardEntries" } } } }
+  /leaderboards/{lbId}/around/{playerId}:
+    parameters:
+      - { name: lbId, in: path, required: true, schema: { type: string } }
+      - { name: playerId, in: path, required: true, schema: { type: string } }
+      - { name: window, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 5 } }
+    get:
+      tags: [leaderboards]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/LeaderboardEntries" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /leaderboards/{lbId}/reset:
+    parameters: [{ name: lbId, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [leaderboards]
+      responses:
+        "204": { description: Reset }
+components:
+  schemas:
+    RankedEntry:
+      type: object
+      properties:
+        player_id: { type: string }
+        score: { type: integer }
+        rank: { type: integer }
+      required: [player_id, score, rank]
+    LeaderboardEntries:
+      type: object
+      properties:
+        leaderboard_id: { type: string }
+        entries: { type: array, items: { $ref: "#/components/schemas/RankedEntry" } }
+      required: [leaderboard_id, entries]
+    ScoreRequest:
+      type: object
+      properties: { score: { type: integer } }
+      required: [score]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Player not found on this leaderboard
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
