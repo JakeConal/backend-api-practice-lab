@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info: { title: "0070 - Organization Invite System", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: invites }]
+paths:
+  /orgs/{id}/invites:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [invites]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { email: { type: string, format: email }, role: { type: string, enum: [member, admin] } }, required: [email, role] } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Invite" } } } }, "403": { $ref: "#/components/responses/Forbidden" } }
+    get:
+      tags: [invites]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Invite" } } } } }, "403": { $ref: "#/components/responses/Forbidden" } }
+  /orgs/{id}/invites/{inviteId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: inviteId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [invites]
+      responses: { "204": { description: Revoked }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /invites/{token}/accept:
+    parameters: [{ name: token, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [invites]
+      responses: { "200": { description: Accepted, content: { application/json: { schema: { type: object, properties: { org_id: { type: string, format: uuid }, role: { type: string } } } } } }, "400": { $ref: "#/components/responses/InvalidInvite" }, "403": { $ref: "#/components/responses/EmailMismatch" } }
+components:
+  schemas:
+    Invite:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        org_id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        role: { type: string, enum: [member, admin] }
+        status: { type: string, enum: [pending, accepted, revoked, expired] }
+        expires_at: { type: string, format: date-time }
+      required: [id, org_id, email, role, status, expires_at]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Invite not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: Admin role required, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidInvite: { description: Expired or already-used invite, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    EmailMismatch: { description: Accepting account email does not match invited email, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

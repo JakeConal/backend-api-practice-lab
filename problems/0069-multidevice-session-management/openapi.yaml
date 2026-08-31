@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info: { title: "0069 - Multi-Device Session Management", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: sessions }]
+paths:
+  /sessions:
+    post:
+      tags: [sessions]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { user_id: { type: string }, device: { type: string }, ip: { type: string } }, required: [user_id] } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } } } }
+    get:
+      tags: [sessions]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Session" } } } } } }
+  /sessions/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      tags: [sessions]
+      responses: { "204": { description: Revoked }, "403": { $ref: "#/components/responses/Forbidden" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /sessions/others:
+    delete:
+      tags: [sessions]
+      responses: { "204": { description: All other sessions revoked } }
+  /sessions/validate:
+    get:
+      tags: [sessions]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { valid: { type: boolean } }, required: [valid] } } } } }
+components:
+  schemas:
+    Session:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        device: { type: string, nullable: true }
+        ip: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        last_active_at: { type: string, format: date-time }
+        is_current: { type: boolean }
+      required: [id, created_at, last_active_at, is_current]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Session not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Forbidden: { description: Cannot revoke another user's session, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

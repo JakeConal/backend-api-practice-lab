@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info: { title: "0066 - Domain Availability Checker", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: domains }]
+paths:
+  /domains/check:
+    parameters:
+      - { name: name, in: query, required: true, schema: { type: string } }
+      - { name: tlds, in: query, required: true, schema: { type: string }, description: "comma-separated" }
+    get:
+      tags: [domains]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CheckResult" } } } }, "400": { $ref: "#/components/responses/InvalidFormat" } }
+  /domains/check-bulk:
+    post:
+      tags: [domains]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { names: { type: array, items: { type: string } }, tlds: { type: array, items: { type: string } } }, required: [names, tlds] } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/CheckResult" } } } } }, "400": { $ref: "#/components/responses/InvalidFormat" } }
+components:
+  schemas:
+    CheckResult:
+      type: object
+      properties:
+        name: { type: string }
+        results: { type: array, items: { type: object, properties: { tld: { type: string }, available: { type: boolean } } } }
+        cached: { type: boolean }
+        suggestions: { type: array, items: { type: string } }
+      required: [name, results, cached]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    InvalidFormat: { description: Invalid domain name format, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

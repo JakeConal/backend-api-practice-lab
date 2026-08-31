@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info: { title: "0067 - EXIF Metadata Stripper", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: images }]
+paths:
+  /images:
+    post:
+      tags: [images]
+      parameters: [{ name: profile, in: query, schema: { type: string, enum: [strict, privacy], default: privacy } }]
+      requestBody:
+        required: true
+        content: { multipart/form-data: { schema: { type: object, properties: { file: { type: string, format: binary } }, required: [file] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Image" } } } }, "400": { $ref: "#/components/responses/NotAnImage" }, "413": { $ref: "#/components/responses/TooLarge" } }
+  /images/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [images]
+      responses: { "200": { description: OK, content: { "image/*": { schema: { type: string, format: binary } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /images/{id}/metadata-report:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [images]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/MetadataReport" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Image:
+      type: object
+      properties: { id: { type: string, format: uuid }, profile_used: { type: string } }
+      required: [id, profile_used]
+    MetadataReport:
+      type: object
+      properties:
+        image_id: { type: string, format: uuid }
+        original_had_gps: { type: boolean }
+        removed_fields: { type: array, items: { type: string } }
+        kept_fields: { type: array, items: { type: string } }
+      required: [image_id, original_had_gps, removed_fields, kept_fields]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Image not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotAnImage: { description: Uploaded file is not a supported image, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    TooLarge: { description: File exceeds max size, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

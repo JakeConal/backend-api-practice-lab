@@ -1,0 +1,30 @@
+openapi: 3.0.3
+info: { title: "0068 - Password Reset Flow", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: password-reset }]
+paths:
+  /password-reset/request:
+    post:
+      tags: [password-reset]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { email: { type: string, format: email } }, required: [email] } } } }
+      responses: { "200": { description: Generic response regardless of registration status, content: { application/json: { schema: { type: object, properties: { message: { type: string } } } } } } }
+  /password-reset/validate:
+    parameters: [{ name: token, in: query, required: true, schema: { type: string } }]
+    get:
+      tags: [password-reset]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { valid: { type: boolean } }, required: [valid] } } } } }
+  /password-reset/complete:
+    post:
+      tags: [password-reset]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { token: { type: string }, new_password: { type: string, minLength: 8 } }, required: [token, new_password] } } }
+      responses: { "200": { description: Password changed }, "400": { $ref: "#/components/responses/InvalidToken" } }
+components:
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    InvalidToken: { description: Token invalid, expired, or already used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
