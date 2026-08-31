@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: 0020 - Chat Fan-out via Message Queue (REST portion)
+  description: >
+    Canonical REST API contract. Note: this problem also includes a
+    WebSocket endpoint (WS /rooms/{id}/connect) which OpenAPI 3.0 cannot
+    describe - see the "WebSocket" section of README.md for that contract.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: rooms
+  - name: messages
+paths:
+  /rooms:
+    post:
+      tags: [rooms]
+      summary: Create a room
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoomCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Room" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /rooms/{id}/messages:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [messages]
+      summary: Publish a message to the room (fanned out via broker + persisted)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MessageCreateRequest" }
+      responses:
+        "202":
+          description: Accepted (published to broker and persisted)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    get:
+      tags: [messages]
+      summary: Get message history (paginated, from durable storage)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+      responses:
+        "200":
+          description: Paginated message history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessagePage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    Room:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+      required: [id, name, created_at]
+    RoomCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+      required: [name]
+    Message:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        room_id: { type: string, format: uuid }
+        author_id: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+      required: [id, room_id, author_id, body, created_at]
+    MessageCreateRequest:
+      type: object
+      properties:
+        author_id: { type: string, minLength: 1 }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+      required: [author_id, body]
+    MessagePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Message" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Room not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
