@@ -49,6 +49,18 @@ convention — no separate `test/` tree.
 
 ## Project Initialization
 
+**Fastest path — copy the ready-made, verified scaffold:**
+```bash
+cp -r templates/frameworks/go/scaffold problems/NNNN-slug/implementations/go
+cd problems/NNNN-slug/implementations/go
+go mod edit -module github.com/<your-username>/NNNN-slug
+go mod tidy
+```
+See `templates/frameworks/go/scaffold/README.md` for what's included and
+next steps. This scaffold is locally build/test/run verified.
+
+**From scratch instead:**
+
 ```bash
 mkdir -p problems/NNNN-slug/implementations/go
 cd problems/NNNN-slug/implementations/go
