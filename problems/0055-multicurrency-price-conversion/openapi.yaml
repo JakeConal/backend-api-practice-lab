@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info: { title: "0055 - Multi-Currency Price Conversion", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: prices }, { name: fx-rates }]
+paths:
+  /products/{id}/price:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: currency, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 3 } }
+    get:
+      tags: [prices]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ConvertedPrice" } } } }, "400": { $ref: "#/components/responses/UnsupportedCurrency" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /products/prices:
+    parameters: [{ name: currency, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 3 } }]
+    get:
+      tags: [prices]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ConvertedPrice" } } } } }, "400": { $ref: "#/components/responses/UnsupportedCurrency" } }
+  /fx-rates:
+    get:
+      tags: [fx-rates]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties: { currency: { type: string }, rate: { type: number }, updated_at: { type: string, format: date-time } }
+components:
+  schemas:
+    ConvertedPrice:
+      type: object
+      properties:
+        product_id: { type: string, format: uuid }
+        amount: { type: number }
+        currency: { type: string }
+        rate_used: { type: number }
+        rate_as_of: { type: string, format: date-time }
+        stale: { type: boolean }
+      required: [product_id, amount, currency, rate_used, rate_as_of, stale]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Product not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    UnsupportedCurrency: { description: Unsupported currency code, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

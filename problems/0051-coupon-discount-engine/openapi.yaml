@@ -1,0 +1,63 @@
+openapi: 3.0.3
+info: { title: "0051 - Coupon & Discount Engine", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: coupons }, { name: carts }]
+paths:
+  /coupons:
+    post:
+      tags: [coupons]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/CouponCreateRequest" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Coupon" } } } }, "400": { $ref: "#/components/responses/BadRequest" } }
+  /coupons/{code}:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [coupons]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Coupon" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /carts/{id}/apply-coupons:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [carts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { codes: { type: array, items: { type: string } } }, required: [codes] } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ApplyResult" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Coupon:
+      type: object
+      properties:
+        code: { type: string }
+        type: { type: string, enum: [percent, fixed, bogo] }
+        value: { type: number }
+        min_spend: { type: number }
+        stackable: { type: boolean }
+        usage_limit: { type: integer, nullable: true }
+        redeemed_count: { type: integer }
+        expires_at: { type: string, format: date-time, nullable: true }
+      required: [code, type, value, stackable, redeemed_count]
+    CouponCreateRequest:
+      type: object
+      properties:
+        code: { type: string }
+        type: { type: string, enum: [percent, fixed, bogo] }
+        value: { type: number }
+        min_spend: { type: number, default: 0 }
+        stackable: { type: boolean, default: false }
+        usage_limit: { type: integer, nullable: true }
+        expires_at: { type: string, format: date-time, nullable: true }
+      required: [code, type, value]
+    ApplyResult:
+      type: object
+      properties:
+        subtotal: { type: number }
+        discounts: { type: array, items: { type: object, properties: { code: { type: string }, amount: { type: number } } } }
+        rejected: { type: array, items: { type: object, properties: { code: { type: string }, reason: { type: string } } } }
+        total: { type: number }
+      required: [subtotal, discounts, rejected, total]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info: { title: "0053 - Task DAG Scheduler", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: workflows }]
+paths:
+  /workflows:
+    post:
+      tags: [workflows]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                tasks:
+                  type: array
+                  items:
+                    type: object
+                    properties: { id: { type: string }, depends_on: { type: array, items: { type: string } } }
+                    required: [id]
+              required: [tasks]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } }
+        "400": { $ref: "#/components/responses/CycleDetected" }
+  /workflows/{id}/execute:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [workflows]
+      responses: { "202": { description: Execution started, content: { application/json: { schema: { $ref: "#/components/schemas/WorkflowStatus" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /workflows/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [workflows]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WorkflowStatus" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /workflows/{id}/execution-order:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [workflows]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: string } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    WorkflowStatus:
+      type: object
+      properties:
+        workflow_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, running, completed, failed] }
+        tasks:
+          type: array
+          items:
+            type: object
+            properties: { id: { type: string }, status: { type: string, enum: [pending, runnable, running, completed, failed, skipped] } }
+      required: [workflow_id, status, tasks]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Workflow not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    CycleDetected: { description: Dependency cycle detected, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

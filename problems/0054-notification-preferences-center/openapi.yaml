@@ -1,0 +1,36 @@
+openapi: 3.0.3
+info: { title: "0054 - Notification Preferences Center", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: preferences }]
+paths:
+  /users/{id}/notification-preferences:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [preferences]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PreferenceMatrix" } } } } }
+    patch:
+      tags: [preferences]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PreferenceMatrix" } } } }
+      responses: { "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/PreferenceMatrix" } } } }, "400": { $ref: "#/components/responses/CannotDisableSecurity" } }
+  /users/{id}/notification-preferences/check:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: channel, in: query, required: true, schema: { type: string, enum: [email, push, sms] } }
+      - { name: category, in: query, required: true, schema: { type: string, enum: [marketing, transactional, security] } }
+    get:
+      tags: [preferences]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { allowed: { type: boolean } }, required: [allowed] } } } } }
+components:
+  schemas:
+    CategoryPrefs:
+      type: object
+      properties: { marketing: { type: boolean }, transactional: { type: boolean }, security: { type: boolean } }
+    PreferenceMatrix:
+      type: object
+      properties: { email: { $ref: "#/components/schemas/CategoryPrefs" }, push: { $ref: "#/components/schemas/CategoryPrefs" }, sms: { $ref: "#/components/schemas/CategoryPrefs" } }
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    CannotDisableSecurity: { description: Security notifications cannot be disabled, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

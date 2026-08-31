@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info: { title: "0052 - Referral Program Tracking", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: referrals }]
+paths:
+  /users/{id}/referral-code:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [referrals]
+      responses: { "201": { description: OK, content: { application/json: { schema: { type: object, properties: { code: { type: string } } } } } } }
+  /signups:
+    post:
+      tags: [referrals]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { user_id: { type: string }, referral_code: { type: string, nullable: true } }, required: [user_id] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { type: object, properties: { user_id: { type: string }, attributed_to: { type: string, nullable: true } } } } } }, "400": { $ref: "#/components/responses/SelfReferral" } }
+  /users/{id}/qualifying-action:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [referrals]
+      responses: { "200": { description: OK (idempotent), content: { application/json: { schema: { type: object, properties: { credited: { type: boolean } } } } } } }
+  /users/{id}/referral-stats:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [referrals]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { user_id: { type: string }, total_referred: { type: integer }, pending: { type: integer }, completed: { type: integer }, credits_earned: { type: number } }
+                required: [user_id, total_referred, pending, completed, credits_earned]
+components:
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    SelfReferral: { description: Cannot use your own referral code, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

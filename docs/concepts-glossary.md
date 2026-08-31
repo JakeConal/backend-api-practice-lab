@@ -37,6 +37,7 @@ Add new tags here first before using them in a problem.
 - `message-queues` — pub/sub or point-to-point messaging (RabbitMQ/Kafka/NATS)
 - `websockets` — bidirectional real-time connections
 - `event-driven` — event sourcing / eventual consistency patterns
+- `concurrency` — parallel/concurrent execution correctness (races, locking, worker pools)
 
 ## Systems & Architecture
 - `microservices-communication` — service-to-service sync/async calls
