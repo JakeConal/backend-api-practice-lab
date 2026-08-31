@@ -1,0 +1,184 @@
+openapi: 3.0.3
+info:
+  title: 0013 - Inventory Reservation with Distributed Lock
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: products
+  - name: reservations
+paths:
+  /products:
+    post:
+      tags: [products]
+      summary: Create a product with initial stock
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProductCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [products]
+      summary: Get current stock breakdown
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /products/{id}/reservations:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [reservations]
+      summary: Reserve N units of a product
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReservationCreateRequest" }
+      responses:
+        "201":
+          description: Reserved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reservation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InsufficientStock" }
+  /reservations/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [reservations]
+      summary: Get reservation status
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reservation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reservations/{id}/confirm:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [reservations]
+      summary: Confirm a held reservation (permanently deducts stock)
+      responses:
+        "200":
+          description: Confirmed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reservation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /reservations/{id}/release:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [reservations]
+      summary: Release a held reservation (returns stock to available)
+      responses:
+        "200":
+          description: Released
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reservation" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        total: { type: integer }
+        reserved: { type: integer }
+        available: { type: integer }
+      required: [id, name, total, reserved, available]
+    ProductCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        stock: { type: integer, minimum: 0 }
+      required: [name, stock]
+    ReservationStatus:
+      type: string
+      enum: [held, confirmed, released, expired]
+    Reservation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        product_id: { type: string, format: uuid }
+        quantity: { type: integer }
+        status: { $ref: "#/components/schemas/ReservationStatus" }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+      required: [id, product_id, quantity, status, expires_at, created_at]
+    ReservationCreateRequest:
+      type: object
+      properties:
+        quantity: { type: integer, minimum: 1 }
+        hold_seconds: { type: integer, minimum: 1, default: 600 }
+      required: [quantity]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Product or reservation not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Reservation is not in a state that allows this action
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    InsufficientStock:
+      description: Requested quantity exceeds available stock
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
