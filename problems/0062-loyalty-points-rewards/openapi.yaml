@@ -1,0 +1,53 @@
+openapi: 3.0.3
+info: { title: "0062 - Loyalty Points & Rewards", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: points }]
+paths:
+  /users/{id}/points/earn:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [points]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { points: { type: integer, minimum: 1 } }, required: [points] } } } }
+      responses: { "201": { description: Earned, content: { application/json: { schema: { $ref: "#/components/schemas/Balance" } } } } }
+  /users/{id}/points/redeem:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [points]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { points: { type: integer, minimum: 1 } }, required: [points] } } } }
+      responses: { "200": { description: Redeemed, content: { application/json: { schema: { $ref: "#/components/schemas/Balance" } } } }, "409": { $ref: "#/components/responses/InsufficientPoints" } }
+  /users/{id}/points/balance:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [points]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Balance" } } } } }
+  /users/{id}/tier:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [points]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { tier: { type: string, enum: [Bronze, Silver, Gold] }, lifetime_earned: { type: integer } } } } } } }
+  /users/{id}/points/history:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [points]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties: { type: { type: string, enum: [earn, redeem, expire] }, points: { type: integer }, created_at: { type: string, format: date-time } }
+components:
+  schemas:
+    Balance:
+      type: object
+      properties: { user_id: { type: string }, balance: { type: integer } }
+      required: [user_id, balance]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    InsufficientPoints: { description: Insufficient point balance, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

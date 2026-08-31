@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info: { title: "0061 - Address Validation Service", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: addresses }]
+paths:
+  /addresses/validate:
+    post:
+      tags: [addresses]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Address" } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ValidationResult" } } } }, "400": { $ref: "#/components/responses/UnsupportedCountry" } }
+  /addresses/validate-batch:
+    post:
+      tags: [addresses]
+      requestBody: { required: true, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Address" } } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ValidationResult" } } } } } }
+components:
+  schemas:
+    Address:
+      type: object
+      properties:
+        country: { type: string, minLength: 2, maxLength: 2 }
+        line1: { type: string }
+        city: { type: string }
+        state: { type: string, nullable: true }
+        zip: { type: string, nullable: true }
+      required: [country, line1, city]
+    ValidationResult:
+      type: object
+      properties:
+        valid: { type: boolean }
+        errors: { type: array, items: { type: object, properties: { field: { type: string }, message: { type: string } } } }
+        normalized: { $ref: "#/components/schemas/Address" }
+      required: [valid, errors]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    UnsupportedCountry: { description: Unsupported country code, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info: { title: "0065 - Cron-Style Recurring Job Scheduler", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: jobs }]
+paths:
+  /jobs:
+    post:
+      tags: [jobs]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string }, cron: { type: string }, overlap_policy: { type: string, enum: [skip, queue], default: skip } }, required: [name, cron] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }, "400": { $ref: "#/components/responses/InvalidCron" } }
+  /jobs/{id}/pause:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [jobs]
+      responses: { "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /jobs/{id}/resume:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [jobs]
+      responses: { "200": { description: Resumed, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /jobs/{id}/trigger:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [jobs]
+      responses: { "202": { description: Triggered, content: { application/json: { schema: { $ref: "#/components/schemas/JobRun" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /jobs/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [jobs]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/JobDetail" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /jobs/{id}/runs:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    get:
+      tags: [jobs]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/JobRun" } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Job:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string }, cron: { type: string }, overlap_policy: { type: string }, paused: { type: boolean } }
+      required: [id, name, cron, overlap_policy, paused]
+    JobDetail:
+      allOf:
+        - $ref: "#/components/schemas/Job"
+        - type: object
+          properties: { next_run_at: { type: string, format: date-time, nullable: true } }
+    JobRun:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time, nullable: true }
+        status: { type: string, enum: [running, success, failure, skipped] }
+      required: [id, started_at, status]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Job not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidCron: { description: Invalid cron expression, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info: { title: "0064 - Field Selection & Sparse Fieldsets API", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: products }]
+paths:
+  /products/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: fields, in: query, schema: { type: string } }
+      - { name: include, in: query, schema: { type: string } }
+    get:
+      tags: [products]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }, "400": { $ref: "#/components/responses/InvalidFields" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /products:
+    parameters:
+      - { name: fields, in: query, schema: { type: string } }
+      - { name: include, in: query, schema: { type: string } }
+    get:
+      tags: [products]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, additionalProperties: true } } } } }, "400": { $ref: "#/components/responses/InvalidFields" } }
+components:
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Product not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidFields: { description: Unknown fields or include names, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
