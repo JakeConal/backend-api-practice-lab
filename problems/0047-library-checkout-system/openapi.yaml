@@ -1,0 +1,58 @@
+openapi: 3.0.3
+info: { title: "0047 - Library Checkout System", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: checkouts }]
+paths:
+  /books/{id}/checkout:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [checkouts]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { member_id: { type: string } }, required: [member_id] } } } }
+      responses: { "201": { description: Checked out, content: { application/json: { schema: { $ref: "#/components/schemas/Checkout" } } } }, "404": { $ref: "#/components/responses/NotFound" }, "409": { $ref: "#/components/responses/NoCopies" } }
+  /copies/{id}/return:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [checkouts]
+      responses: { "200": { description: Returned, content: { application/json: { schema: { $ref: "#/components/schemas/ReturnResult" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /books/{id}/hold:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [checkouts]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { member_id: { type: string } }, required: [member_id] } } } }
+      responses: { "201": { description: Held, content: { application/json: { schema: { $ref: "#/components/schemas/Hold" } } } }, "400": { $ref: "#/components/responses/CopyAvailable" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /members/{id}/checkouts:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [checkouts]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Checkout" } } } } } }
+  /checkouts/overdue:
+    get:
+      tags: [checkouts]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Checkout" } } } } } }
+components:
+  schemas:
+    Checkout:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        copy_id: { type: string, format: uuid }
+        member_id: { type: string }
+        due_at: { type: string, format: date-time }
+        returned_at: { type: string, format: date-time, nullable: true }
+      required: [id, copy_id, member_id, due_at]
+    ReturnResult:
+      type: object
+      properties: { copy_id: { type: string, format: uuid }, status: { type: string, enum: [available, checked_out] }, transferred_to_hold: { type: string, format: uuid, nullable: true } }
+      required: [copy_id, status]
+    Hold:
+      type: object
+      properties: { id: { type: string, format: uuid }, book_id: { type: string, format: uuid }, member_id: { type: string }, status: { type: string, enum: [waiting, fulfilled] } }
+      required: [id, book_id, member_id, status]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NoCopies: { description: No copies available, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    CopyAvailable: { description: A copy is currently available; check out directly instead of holding, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

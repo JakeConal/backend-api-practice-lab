@@ -1,0 +1,57 @@
+openapi: 3.0.3
+info: { title: "0046 - Movie Seat Booking", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: showtimes }, { name: holds }]
+paths:
+  /showtimes:
+    post:
+      tags: [showtimes]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { rows: { type: integer, minimum: 1 }, cols: { type: integer, minimum: 1 } }, required: [rows, cols] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } } }
+  /showtimes/{id}/seats:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [showtimes]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Seat" } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /showtimes/{id}/hold:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [holds]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { seat_ids: { type: array, items: { type: string }, minItems: 1 } }, required: [seat_ids] } } }
+      responses: { "201": { description: Held, content: { application/json: { schema: { $ref: "#/components/schemas/Hold" } } } }, "409": { $ref: "#/components/responses/SeatsUnavailable" } }
+  /holds/{id}/confirm:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [holds]
+      responses: { "200": { description: Confirmed, content: { application/json: { schema: { $ref: "#/components/schemas/Hold" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /holds/{id}/release:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [holds]
+      responses: { "200": { description: Released, content: { application/json: { schema: { $ref: "#/components/schemas/Hold" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Seat:
+      type: object
+      properties: { seat_id: { type: string }, status: { type: string, enum: [available, held, booked] } }
+      required: [seat_id, status]
+    Hold:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        showtime_id: { type: string, format: uuid }
+        seat_ids: { type: array, items: { type: string } }
+        status: { type: string, enum: [active, confirmed, released, expired] }
+        expires_at: { type: string, format: date-time }
+      required: [id, showtime_id, seat_ids, status, expires_at]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    SeatsUnavailable: { description: One or more requested seats are unavailable, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

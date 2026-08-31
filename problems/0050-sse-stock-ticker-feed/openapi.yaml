@@ -1,0 +1,33 @@
+openapi: 3.0.3
+info:
+  title: 0050 - SSE Stock Ticker Feed (REST portion)
+  description: >
+    Covers only the plain REST snapshot endpoint. The SSE stream endpoint
+    (GET /stream/prices, text/event-stream) is not representable in
+    OpenAPI 3.0 and is documented in prose in README.md instead.
+  version: "1.0.0"
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: prices }]
+paths:
+  /prices/{symbol}:
+    parameters: [{ name: symbol, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [prices]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { symbol: { type: string }, price: { type: number }, ts: { type: string, format: date-time } }
+                required: [symbol, price, ts]
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Unknown symbol, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

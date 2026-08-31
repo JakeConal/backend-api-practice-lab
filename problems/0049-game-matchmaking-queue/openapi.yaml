@@ -1,0 +1,49 @@
+openapi: 3.0.3
+info: { title: "0049 - Game Matchmaking Queue", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: queue }, { name: matches }]
+paths:
+  /queue/join:
+    post:
+      tags: [queue]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { player_id: { type: string }, skill_rating: { type: integer } }, required: [player_id, skill_rating] } } }
+      responses: { "201": { description: Joined, content: { application/json: { schema: { $ref: "#/components/schemas/QueueStatus" } } } } }
+  /queue/status/{playerId}:
+    parameters: [{ name: playerId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [queue]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/QueueStatus" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /queue/{playerId}:
+    parameters: [{ name: playerId, in: path, required: true, schema: { type: string } }]
+    delete:
+      tags: [queue]
+      responses: { "204": { description: Left queue }, "404": { $ref: "#/components/responses/NotFound" }, "409": { $ref: "#/components/responses/AlreadyMatched" } }
+  /matches/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [matches]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Match" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    QueueStatus:
+      type: object
+      properties:
+        player_id: { type: string }
+        status: { type: string, enum: [waiting, matched] }
+        queued_since: { type: string, format: date-time }
+        current_skill_range: { type: integer, nullable: true }
+        match_id: { type: string, format: uuid, nullable: true }
+      required: [player_id, status, queued_since]
+    Match:
+      type: object
+      properties: { id: { type: string, format: uuid }, player_ids: { type: array, items: { type: string } }, created_at: { type: string, format: date-time } }
+      required: [id, player_ids, created_at]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    AlreadyMatched: { description: Player already matched, cannot leave, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

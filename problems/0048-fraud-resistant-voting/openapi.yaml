@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info: { title: "0048 - Fraud-Resistant Voting System", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: polls }]
+paths:
+  /polls:
+    post:
+      tags: [polls]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { question: { type: string }, options: { type: array, items: { type: string }, minItems: 2 } }, required: [question, options] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { type: object, properties: { id: { type: string, format: uuid } } } } } } }
+  /polls/{id}/vote:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [polls]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { token: { type: string }, option_id: { type: string } }, required: [token, option_id] } } }
+      responses: { "201": { description: Vote cast, content: { application/json: { schema: { type: object, properties: { seq: { type: integer }, chain_hash: { type: string } } } } } }, "401": { $ref: "#/components/responses/InvalidToken" }, "409": { $ref: "#/components/responses/TokenUsed" } }
+  /polls/{id}/tally:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [polls]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, additionalProperties: { type: integer } } } } } }
+  /polls/{id}/verify:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [polls]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { valid: { type: boolean }, chain_length: { type: integer }, computed_head: { type: string }, stored_head: { type: string } }
+                required: [valid, chain_length, computed_head, stored_head]
+components:
+  schemas:
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    InvalidToken: { description: Unknown or invalid token, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    TokenUsed: { description: Token already used, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
