@@ -13,6 +13,11 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started · ➖ not planned
 | 0003 | [Paginated Product Catalog](../problems/0003-paginated-product-catalog/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 0004 | [File Upload Service](../problems/0004-file-upload-service/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 0005 | [Rate-Limited URL Shortener](../problems/0005-rate-limited-url-shortener/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0006 | [Nested Comment System](../problems/0006-nested-comment-system/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0007 | [Webhook Delivery Service](../problems/0007-webhook-delivery-service/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0008 | [Real-Time Order Status Tracker](../problems/0008-realtime-order-tracker/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0009 | [Priority Job Queue](../problems/0009-priority-job-queue/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0010 | [Social Feed Fan-out](../problems/0010-social-feed-fanout/README.md) | 🔴 Expert | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ## Concepts coverage
 
