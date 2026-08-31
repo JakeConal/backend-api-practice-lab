@@ -1,0 +1,187 @@
+openapi: 3.0.3
+info:
+  title: 0010 - Social Feed Fan-out
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: users
+  - name: posts
+  - name: feed
+paths:
+  /users:
+    post:
+      tags: [users]
+      summary: Create a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UserCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /users/{id}/follow:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: The user being followed/unfollowed
+        schema: { type: string, format: uuid }
+    post:
+      tags: [users]
+      summary: Follow a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FollowRequest" }
+      responses:
+        "204": { description: Now following (idempotent) }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [users]
+      summary: Unfollow a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FollowRequest" }
+      responses:
+        "204": { description: No longer following (idempotent) }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /posts:
+    post:
+      tags: [posts]
+      summary: Create a post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PostCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Post" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /users/{id}/posts:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [posts]
+      summary: Get a user's own posts (paginated)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated posts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /users/{id}/feed:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [feed]
+      summary: Get a user's home feed (posts from followees, newest first, paginated)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated feed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        handle: { type: string }
+        created_at: { type: string, format: date-time }
+      required: [id, handle, created_at]
+    UserCreateRequest:
+      type: object
+      properties:
+        handle: { type: string, minLength: 1, maxLength: 50 }
+      required: [handle]
+    FollowRequest:
+      type: object
+      properties:
+        follower_id: { type: string, format: uuid }
+      required: [follower_id]
+    Post:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        author_id: { type: string, format: uuid }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+      required: [id, author_id, body, created_at]
+    PostCreateRequest:
+      type: object
+      properties:
+        author_id: { type: string, format: uuid }
+        body: { type: string, minLength: 1, maxLength: 500 }
+      required: [author_id, body]
+    PostPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Post" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error (e.g. following self, invalid body length)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: User or post not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
