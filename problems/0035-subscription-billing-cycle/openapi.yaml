@@ -1,0 +1,135 @@
+openapi: 3.0.3
+info:
+  title: 0035 - Subscription Billing Cycle
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: plans }, { name: subscriptions }, { name: invoices }]
+paths:
+  /plans:
+    post:
+      tags: [plans]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PlanCreateRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Plan" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /subscriptions:
+    post:
+      tags: [subscriptions]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/SubscribeRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /subscriptions/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [subscriptions]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /subscriptions/{id}/change-plan:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [subscriptions]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ChangePlanRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /subscriptions/{id}/cancel:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [subscriptions]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CancelRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Subscription" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /invoices/{id}/simulate-payment:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [invoices]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { success: { type: boolean } }, required: [success] } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Invoice" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /customers/{id}/invoices:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [invoices]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Invoice" } } } } }
+components:
+  schemas:
+    Plan:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        price_cents: { type: integer }
+        interval: { type: string, enum: [monthly, yearly] }
+      required: [id, name, price_cents, interval]
+    PlanCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        price_cents: { type: integer, minimum: 0 }
+        interval: { type: string, enum: [monthly, yearly] }
+      required: [name, price_cents, interval]
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customer_id: { type: string }
+        plan_id: { type: string, format: uuid }
+        status: { type: string, enum: [active, past_due, canceled] }
+        current_period_end: { type: string, format: date-time }
+        cancel_at_period_end: { type: boolean }
+      required: [id, customer_id, plan_id, status, current_period_end, cancel_at_period_end]
+    SubscribeRequest:
+      type: object
+      properties:
+        customer_id: { type: string }
+        plan_id: { type: string, format: uuid }
+      required: [customer_id, plan_id]
+    ChangePlanRequest:
+      type: object
+      properties: { new_plan_id: { type: string, format: uuid } }
+      required: [new_plan_id]
+    CancelRequest:
+      type: object
+      properties: { at_period_end: { type: boolean, default: false } }
+      required: [at_period_end]
+    Invoice:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        subscription_id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        status: { type: string, enum: [open, paid, failed] }
+        created_at: { type: string, format: date-time }
+      required: [id, subscription_id, amount_cents, status, created_at]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Plan, subscription, or invoice not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
