@@ -18,6 +18,16 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started · ➖ not planned
 | 0008 | [Real-Time Order Status Tracker](../problems/0008-realtime-order-tracker/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 0009 | [Priority Job Queue](../problems/0009-priority-job-queue/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 0010 | [Social Feed Fan-out](../problems/0010-social-feed-fanout/README.md) | 🔴 Expert | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0011 | [Distributed Rate Limiter Service](../problems/0011-distributed-rate-limiter/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0012 | [Multi-Tenant Notes API](../problems/0012-multi-tenant-notes-api/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0013 | [Inventory Reservation with Distributed Lock](../problems/0013-inventory-reservation-lock/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0014 | [BFF Service Aggregator](../problems/0014-bff-service-aggregator/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0015 | [Feature Flag Service](../problems/0015-feature-flag-service/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0016 | [Full-Text Product Search](../problems/0016-full-text-product-search/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0017 | [OAuth2 Social Login](../problems/0017-oauth2-social-login/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0018 | [Idempotent Payment API](../problems/0018-idempotent-payment-api/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0019 | [Scheduled Report Generator](../problems/0019-scheduled-report-generator/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0020 | [Chat Fan-out via Message Queue](../problems/0020-chat-fanout-message-queue/README.md) | 🔴 Expert | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ## Concepts coverage
 
