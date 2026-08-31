@@ -1,0 +1,101 @@
+openapi: 3.0.3
+info:
+  title: 0037 - Service Health Aggregator
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: services }, { name: health }]
+paths:
+  /services:
+    post:
+      tags: [services]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ServiceCreateRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/MonitoredService" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /services/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      tags: [services]
+      responses:
+        "204": { description: Deregistered }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /services/{id}/history:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    get:
+      tags: [services]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HealthCheckPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /health/summary:
+    get:
+      tags: [health]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HealthSummary" } } } }
+components:
+  schemas:
+    MonitoredService:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        health_url: { type: string, format: uri }
+        critical: { type: boolean }
+      required: [id, name, health_url, critical]
+    ServiceCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        health_url: { type: string, format: uri }
+        critical: { type: boolean, default: false }
+      required: [name, health_url]
+    HealthCheck:
+      type: object
+      properties:
+        status: { type: string, enum: [up, down] }
+        latency_ms: { type: integer, nullable: true }
+        checked_at: { type: string, format: date-time }
+      required: [status, checked_at]
+    HealthCheckPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/HealthCheck" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    ServiceStatus:
+      allOf:
+        - $ref: "#/components/schemas/MonitoredService"
+        - type: object
+          properties:
+            status: { type: string, enum: [up, down] }
+            latency_ms: { type: integer, nullable: true }
+            last_checked_at: { type: string, format: date-time, nullable: true }
+          required: [status]
+    HealthSummary:
+      type: object
+      properties:
+        overall: { type: string, enum: [healthy, degraded, down] }
+        services: { type: array, items: { $ref: "#/components/schemas/ServiceStatus" } }
+      required: [overall, services]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Service not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
