@@ -1,0 +1,85 @@
+openapi: 3.0.3
+info:
+  title: 0032 - Async Image Thumbnail Pipeline
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: images }]
+paths:
+  /images:
+    post:
+      tags: [images]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { file: { type: string, format: binary } }
+              required: [file]
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/Image" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+        "415": { $ref: "#/components/responses/UnsupportedMediaType" }
+  /images/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [images]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Image" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /images/{id}/original:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [images]
+      responses:
+        "200": { description: Original file stream, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /images/{id}/thumbnail/{size}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: size, in: path, required: true, schema: { type: integer, enum: [64, 256] } }
+    get:
+      tags: [images]
+      responses:
+        "200": { description: Thumbnail file stream, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NotReady" }
+components:
+  schemas:
+    Image:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [processing, completed, failed] }
+        original_url: { type: string }
+        thumbnails:
+          type: object
+          additionalProperties: { type: string }
+          nullable: true
+      required: [id, status, original_url]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Missing/invalid multipart payload
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Image not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    PayloadTooLarge:
+      description: File exceeds max size
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    UnsupportedMediaType:
+      description: Content type not in allow-list
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotReady:
+      description: Thumbnail not yet generated
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
