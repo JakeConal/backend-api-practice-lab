@@ -1,0 +1,101 @@
+openapi: 3.0.3
+info:
+  title: 0038 - Content Moderation Queue
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: content }, { name: moderation }]
+paths:
+  /content:
+    post:
+      tags: [content]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ContentCreateRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Content" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [content]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: Public listing (published only), content: { application/json: { schema: { $ref: "#/components/schemas/ContentPage" } } } }
+  /moderation/queue:
+    get:
+      tags: [moderation]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ContentPage" } } } }
+  /moderation/{id}/approve:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [moderation]
+      responses:
+        "200": { description: Approved, content: { application/json: { schema: { $ref: "#/components/schemas/Content" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/AlreadyDecided" }
+  /moderation/{id}/reject:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [moderation]
+      requestBody:
+        content: { application/json: { schema: { type: object, properties: { reason: { type: string } } } } }
+      responses:
+        "200": { description: Rejected, content: { application/json: { schema: { $ref: "#/components/schemas/Content" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/AlreadyDecided" }
+  /users/{id}/content:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [content]
+      responses:
+        "200": { description: OK (all statuses), content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Content" } } } } }
+components:
+  schemas:
+    Content:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        author_id: { type: string }
+        body: { type: string }
+        status: { type: string, enum: [published, pending_review, rejected] }
+        flag_reason: { type: string, nullable: true }
+        reject_reason: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+      required: [id, author_id, body, status, created_at]
+    ContentCreateRequest:
+      type: object
+      properties:
+        author_id: { type: string }
+        body: { type: string, minLength: 1, maxLength: 5000 }
+      required: [author_id, body]
+    ContentPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Content" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Content not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    AlreadyDecided:
+      description: Content already approved or rejected
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
