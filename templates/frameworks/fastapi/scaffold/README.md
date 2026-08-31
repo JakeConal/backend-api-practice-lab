@@ -8,11 +8,11 @@ for a new `implementations/fastapi/`.
 ## Setup
 
 ```bash
-cp -r templates/frameworks/fastapi/scaffold problems/NNNN-slug/implementations/fastapi
+cp -r templates/frameworks/fastapi/scaffold/. problems/NNNN-slug/implementations/fastapi
 cd problems/NNNN-slug/implementations/fastapi
 
 python -m venv .venv
-source .venv/Scripts/activate   # git-bash on Windows; .venv\Scripts\activate.bat for cmd
+source .venv/Scripts/activate   # git-bash; on Windows PowerShell use: .venv\Scripts\Activate.ps1; cmd.exe use: .venv\Scripts\activate.bat
 pip install -r requirements.txt
 cp .env.example .env
 ```

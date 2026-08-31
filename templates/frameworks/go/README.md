@@ -51,7 +51,7 @@ convention — no separate `test/` tree.
 
 **Fastest path — copy the ready-made, verified scaffold:**
 ```bash
-cp -r templates/frameworks/go/scaffold problems/NNNN-slug/implementations/go
+cp -r templates/frameworks/go/scaffold/. problems/NNNN-slug/implementations/go
 cd problems/NNNN-slug/implementations/go
 go mod edit -module github.com/<your-username>/NNNN-slug
 go mod tidy

@@ -8,7 +8,7 @@ test file — copy this whole folder as the starting point for a new
 ## Setup
 
 ```bash
-cp -r templates/frameworks/go/scaffold problems/NNNN-slug/implementations/go
+cp -r templates/frameworks/go/scaffold/. problems/NNNN-slug/implementations/go
 cd problems/NNNN-slug/implementations/go
 go mod edit -module github.com/<your-username>/NNNN-slug
 # update the import paths in cmd/api/main.go and internal/**/*.go to match

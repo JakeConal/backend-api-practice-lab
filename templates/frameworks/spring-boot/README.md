@@ -51,7 +51,7 @@ spring-boot/
 
 **Fastest path — copy the ready-made, verified scaffold:**
 ```bash
-cp -r templates/frameworks/spring-boot/scaffold problems/NNNN-slug/implementations/spring-boot
+cp -r templates/frameworks/spring-boot/scaffold/. problems/NNNN-slug/implementations/spring-boot
 cd problems/NNNN-slug/implementations/spring-boot
 chmod +x mvnw
 ```

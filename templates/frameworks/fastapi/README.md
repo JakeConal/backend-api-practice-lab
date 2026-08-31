@@ -53,7 +53,7 @@ fastapi/
 
 **Fastest path — copy the ready-made, verified scaffold:**
 ```bash
-cp -r templates/frameworks/fastapi/scaffold problems/NNNN-slug/implementations/fastapi
+cp -r templates/frameworks/fastapi/scaffold/. problems/NNNN-slug/implementations/fastapi
 cd problems/NNNN-slug/implementations/fastapi
 python -m venv .venv && source .venv/Scripts/activate
 pip install -r requirements.txt

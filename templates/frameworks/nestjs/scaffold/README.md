@@ -14,7 +14,7 @@ tests passing), `npm run test:e2e` (5/5 e2e tests passing), and
 ## Setup
 
 ```bash
-cp -r templates/frameworks/nestjs/scaffold problems/NNNN-slug/implementations/nestjs
+cp -r templates/frameworks/nestjs/scaffold/. problems/NNNN-slug/implementations/nestjs
 cd problems/NNNN-slug/implementations/nestjs
 npm install
 cp .env.example .env

@@ -18,7 +18,7 @@ point for a new `implementations/cpp/`.
 ## Setup
 
 ```bash
-cp -r templates/frameworks/cpp/scaffold problems/NNNN-slug/implementations/cpp
+cp -r templates/frameworks/cpp/scaffold/. problems/NNNN-slug/implementations/cpp
 cd problems/NNNN-slug/implementations/cpp
 
 # one-time, if vcpkg isn't already installed on this machine:

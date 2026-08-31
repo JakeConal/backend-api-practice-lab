@@ -13,7 +13,7 @@ with live `curl` checks against `/health`, `/examples`, and `/swagger-ui.html`.
 ## Setup
 
 ```bash
-cp -r templates/frameworks/spring-boot/scaffold problems/NNNN-slug/implementations/spring-boot
+cp -r templates/frameworks/spring-boot/scaffold/. problems/NNNN-slug/implementations/spring-boot
 cd problems/NNNN-slug/implementations/spring-boot
 # rename the com.practice.scaffold package to match your problem if desired
 chmod +x mvnw
