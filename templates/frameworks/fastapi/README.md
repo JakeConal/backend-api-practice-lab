@@ -51,6 +51,19 @@ fastapi/
 
 ## Project Initialization
 
+**Fastest path — copy the ready-made, verified scaffold:**
+```bash
+cp -r templates/frameworks/fastapi/scaffold problems/NNNN-slug/implementations/fastapi
+cd problems/NNNN-slug/implementations/fastapi
+python -m venv .venv && source .venv/Scripts/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+See `templates/frameworks/fastapi/scaffold/README.md` for what's included
+and next steps. This scaffold is locally build/test/run verified.
+
+**From scratch instead:**
+
 Using `uv` (recommended — fast, lockfile-based):
 ```bash
 mkdir -p problems/NNNN-slug/implementations/fastapi
