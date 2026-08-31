@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: 0014 - BFF Service Aggregator
+  description: >
+    Canonical API contract for the BFF's own endpoint. The two upstream
+    mock services (users-service, orders-service) are simple fixtures you
+    stand up yourself per the README - their exact shape only needs to
+    satisfy what this BFF consumes, so they are documented in prose in
+    README.md rather than as a separate formal contract here.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: dashboard
+paths:
+  /dashboard/{userId}:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [dashboard]
+      summary: Aggregated dashboard (profile + recent orders) with graceful partial failure
+      responses:
+        "200":
+          description: >
+            Always 200 if the BFF itself functioned, even if one or both
+            upstream sections failed - see the per-section `status` field.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dashboard" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+
+components:
+  schemas:
+    SectionResult:
+      type: object
+      properties:
+        status: { type: string, enum: [ok, error] }
+        data: { type: object, nullable: true, description: "Present when status=ok" }
+        error: { type: string, nullable: true, description: "Present when status=error, e.g. upstream_timeout, upstream_unavailable" }
+      required: [status]
+    Dashboard:
+      type: object
+      properties:
+        user_id: { type: string }
+        profile: { $ref: "#/components/schemas/SectionResult" }
+        orders: { $ref: "#/components/schemas/SectionResult" }
+      required: [user_id, profile, orders]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Malformed userId (a BFF-level validation error, distinct from an upstream failure)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
