@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: 0021 - TOTP Two-Factor Authentication
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: 2fa }, { name: auth }]
+paths:
+  /2fa/enroll:
+    post:
+      tags: [2fa]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/EnrollResult" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /2fa/verify-enrollment:
+    post:
+      tags: [2fa]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CodeRequest" } } }
+      responses:
+        "200": { description: Enabled, content: { application/json: { schema: { $ref: "#/components/schemas/StatusResult" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /2fa/disable:
+    post:
+      tags: [2fa]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/DisableRequest" } } }
+      responses:
+        "200": { description: Disabled, content: { application/json: { schema: { $ref: "#/components/schemas/StatusResult" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/login:
+    post:
+      tags: [auth]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/LoginRequest" } } }
+      responses:
+        "200": { description: Password step OK (full tokens, or mfa_required), content: { application/json: { schema: { $ref: "#/components/schemas/LoginStepResult" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /2fa/login:
+    post:
+      tags: [2fa]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/MfaLoginRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TokenPair" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    EnrollResult:
+      type: object
+      properties:
+        secret: { type: string }
+        provisioning_uri: { type: string }
+        backup_codes: { type: array, items: { type: string } }
+      required: [secret, provisioning_uri, backup_codes]
+    CodeRequest:
+      type: object
+      properties: { code: { type: string, minLength: 6, maxLength: 6 } }
+      required: [code]
+    DisableRequest:
+      type: object
+      properties:
+        password: { type: string }
+        code: { type: string }
+      required: [password, code]
+    StatusResult:
+      type: object
+      properties: { enabled: { type: boolean } }
+      required: [enabled]
+    LoginRequest:
+      type: object
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+      required: [email, password]
+    LoginStepResult:
+      type: object
+      properties:
+        mfa_required: { type: boolean }
+        mfa_token: { type: string, nullable: true }
+        expires_in: { type: integer, nullable: true }
+        access_token: { type: string, nullable: true }
+        refresh_token: { type: string, nullable: true }
+      required: [mfa_required]
+    MfaLoginRequest:
+      type: object
+      properties:
+        mfa_token: { type: string }
+        code: { type: string }
+      required: [mfa_token, code]
+    TokenPair:
+      type: object
+      properties:
+        access_token: { type: string }
+        refresh_token: { type: string }
+        token_type: { type: string, enum: [Bearer] }
+        expires_in: { type: integer }
+      required: [access_token, refresh_token, token_type, expires_in]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    Unauthorized:
+      description: Invalid credentials/code/token
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
