@@ -1,0 +1,211 @@
+openapi: 3.0.3
+info:
+  title: 0015 - Feature Flag Service
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: flags
+paths:
+  /flags:
+    post:
+      tags: [flags]
+      summary: Create a flag
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FlagCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Flag" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      tags: [flags]
+      summary: List all flags
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Flag" }
+  /flags/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [flags]
+      summary: Get one flag's config
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Flag" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [flags]
+      summary: Update default state / rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FlagPatchRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Flag" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /flags/{key}/kill:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      tags: [flags]
+      summary: Force-disable regardless of rules
+      responses:
+        "200":
+          description: Killed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Flag" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /flags/{key}/evaluate:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string }
+      - name: user_id
+        in: query
+        required: true
+        schema: { type: string }
+    get:
+      tags: [flags]
+      summary: Evaluate a flag for a user
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EvaluationResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /evaluate:
+    get:
+      tags: [flags]
+      summary: Bulk-evaluate all flags for a user
+      parameters:
+        - name: user_id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkEvaluationResult" }
+
+components:
+  schemas:
+    Flag:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        key: { type: string }
+        description: { type: string, nullable: true }
+        default_enabled: { type: boolean }
+        killed: { type: boolean }
+        user_ids:
+          type: array
+          items: { type: string }
+        percentage_rollout: { type: integer, nullable: true, minimum: 0, maximum: 100 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+      required: [id, key, default_enabled, killed, created_at, updated_at]
+    FlagCreateRequest:
+      type: object
+      properties:
+        key: { type: string, pattern: "^[a-z0-9-]{1,100}$" }
+        description: { type: string, nullable: true }
+        default_enabled: { type: boolean, default: false }
+        rules:
+          type: object
+          properties:
+            user_ids:
+              type: array
+              items: { type: string }
+            percentage_rollout: { type: integer, minimum: 0, maximum: 100 }
+      required: [key]
+    FlagPatchRequest:
+      type: object
+      properties:
+        description: { type: string, nullable: true }
+        default_enabled: { type: boolean }
+        rules:
+          type: object
+          properties:
+            user_ids:
+              type: array
+              items: { type: string }
+            percentage_rollout: { type: integer, minimum: 0, maximum: 100 }
+      minProperties: 1
+    EvaluationResult:
+      type: object
+      properties:
+        key: { type: string }
+        user_id: { type: string }
+        enabled: { type: boolean }
+        reason:
+          type: string
+          enum: [default, user_id_match, percentage_rollout, killed]
+      required: [key, user_id, enabled, reason]
+    BulkEvaluationResult:
+      type: object
+      properties:
+        user_id: { type: string }
+        flags:
+          type: object
+          additionalProperties: { type: boolean }
+      required: [user_id, flags]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Flag not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Flag key already exists
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
