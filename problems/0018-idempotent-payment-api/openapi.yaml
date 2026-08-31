@@ -1,0 +1,128 @@
+openapi: 3.0.3
+info:
+  title: 0018 - Idempotent Payment API
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: charges
+paths:
+  /charges:
+    post:
+      tags: [charges]
+      summary: Create a charge (idempotent via Idempotency-Key)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChargeCreateRequest" }
+      responses:
+        "201":
+          description: Created (or replayed if this key was already used with the same body)
+          headers:
+            Idempotent-Replayed:
+              schema: { type: boolean }
+              description: "true if this response was replayed from a prior identical request"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/IdempotencyConflict" }
+  /charges/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [charges]
+      summary: Get charge status
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /charges/{id}/refund:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [charges]
+      summary: Refund a charge (idempotent via Idempotency-Key)
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Refunded (or replayed)
+          headers:
+            Idempotent-Replayed:
+              schema: { type: boolean }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Charge" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/IdempotencyConflict" }
+
+components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 1, maxLength: 255 }
+  schemas:
+    ChargeStatus:
+      type: string
+      enum: [succeeded, refunded]
+    Charge:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        amount_cents: { type: integer }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        customer_id: { type: string }
+        status: { $ref: "#/components/schemas/ChargeStatus" }
+        created_at: { type: string, format: date-time }
+      required: [id, amount_cents, currency, customer_id, status, created_at]
+    ChargeCreateRequest:
+      type: object
+      properties:
+        amount_cents: { type: integer, minimum: 1 }
+        currency: { type: string, minLength: 3, maxLength: 3 }
+        customer_id: { type: string, minLength: 1 }
+      required: [amount_cents, currency, customer_id]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error (including missing Idempotency-Key)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Charge not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    IdempotencyConflict:
+      description: Idempotency-Key was already used with a different request body, or the original request is still in progress
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
