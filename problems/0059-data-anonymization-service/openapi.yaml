@@ -1,0 +1,46 @@
+openapi: 3.0.3
+info: { title: "0059 - Data Anonymization Service", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: profiles }]
+paths:
+  /profiles:
+    post:
+      tags: [profiles]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileCreateRequest" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Profile" } } } }, "400": { $ref: "#/components/responses/BadRequest" } }
+    get:
+      tags: [profiles]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Profile" } } } } } }
+  /profiles/{id}/apply:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [profiles]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /profiles/{id}/apply-batch:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [profiles]
+      requestBody: { required: true, content: { application/json: { schema: { type: array, items: { type: object, additionalProperties: true } } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, additionalProperties: true } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Rule:
+      type: object
+      properties: { field: { type: string }, strategy: { type: string, enum: [mask, hash, redact, generalize] }, keep_chars: { type: integer, nullable: true } }
+      required: [field, strategy]
+    Profile:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/Rule" } } }
+      required: [id, name, rules]
+    ProfileCreateRequest:
+      type: object
+      properties: { name: { type: string }, rules: { type: array, items: { $ref: "#/components/schemas/Rule" }, minItems: 1 } }
+      required: [name, rules]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Profile not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

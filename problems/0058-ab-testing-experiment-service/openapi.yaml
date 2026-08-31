@@ -1,0 +1,80 @@
+openapi: 3.0.3
+info: { title: "0058 - A/B Testing Experiment Service", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: experiments }]
+paths:
+  /experiments:
+    post:
+      tags: [experiments]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                variants: { type: array, items: { type: object, properties: { name: { type: string }, weight: { type: integer } }, required: [name, weight] } }
+              required: [name, variants]
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Experiment" } } } }, "400": { $ref: "#/components/responses/BadRequest" } }
+  /experiments/{id}/assignment:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: user_id, in: query, required: true, schema: { type: string } }
+    get:
+      tags: [experiments]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: object, properties: { user_id: { type: string }, experiment_id: { type: string, format: uuid }, variant: { type: string } } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /experiments/{id}/exposure:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [experiments]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { user_id: { type: string } }, required: [user_id] } } } }
+      responses: { "201": { description: Recorded }, "404": { $ref: "#/components/responses/NotFound" }, "409": { $ref: "#/components/responses/ExperimentStopped" } }
+  /experiments/{id}/conversion:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [experiments]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { user_id: { type: string } }, required: [user_id] } } } }
+      responses: { "201": { description: Recorded }, "404": { $ref: "#/components/responses/NotFound" }, "409": { $ref: "#/components/responses/ExperimentStopped" } }
+  /experiments/{id}/results:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [experiments]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  experiment_id: { type: string, format: uuid }
+                  variants:
+                    type: array
+                    items:
+                      type: object
+                      properties: { variant: { type: string }, exposures: { type: integer }, conversions: { type: integer }, conversion_rate: { type: number } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /experiments/{id}/stop:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [experiments]
+      responses: { "200": { description: Stopped, content: { application/json: { schema: { $ref: "#/components/schemas/Experiment" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Experiment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        variants: { type: array, items: { type: object, properties: { name: { type: string }, weight: { type: integer } } } }
+        status: { type: string, enum: [running, stopped] }
+      required: [id, name, variants, status]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error (weights must sum to 100), content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Experiment not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    ExperimentStopped: { description: Experiment is stopped, no new events accepted, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

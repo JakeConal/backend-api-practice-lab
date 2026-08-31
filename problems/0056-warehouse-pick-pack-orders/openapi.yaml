@@ -1,0 +1,66 @@
+openapi: 3.0.3
+info: { title: "0056 - Warehouse Pick-Pack Order Fulfillment", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: orders }]
+paths:
+  /orders:
+    post:
+      tags: [orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { line_items: { type: array, items: { type: object, properties: { sku: { type: string }, quantity: { type: integer } }, required: [sku, quantity] } } }
+              required: [line_items]
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } }
+  /orders/{id}/claim-pick:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [orders]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { worker_id: { type: string } }, required: [worker_id] } } } }
+      responses: { "200": { description: Claimed, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "409": { $ref: "#/components/responses/AlreadyClaimed" } }
+  /orders/{id}/pick-items:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [orders]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { sku: { type: string }, picked_quantity: { type: integer } }, required: [sku, picked_quantity] } } } }
+      responses: { "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } }
+  /orders/{id}/complete-pick:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [orders]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { $ref: "#/components/responses/InvalidTransition" } }
+  /orders/{id}/claim-pack:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [orders]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { worker_id: { type: string } }, required: [worker_id] } } } }
+      responses: { "200": { description: Claimed, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "409": { $ref: "#/components/responses/AlreadyClaimed" }, "400": { $ref: "#/components/responses/InvalidTransition" } }
+  /orders/{id}/complete-pack:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [orders]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } } }
+  /orders/{id}/ship:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [orders]
+      responses: { "200": { description: Shipped, content: { application/json: { schema: { $ref: "#/components/schemas/Order" } } } }, "400": { $ref: "#/components/responses/InvalidTransition" } }
+components:
+  schemas:
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, picking, picked, packing, packed, shipped] }
+        claimed_by: { type: string, nullable: true }
+      required: [id, status]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    AlreadyClaimed: { description: Order already claimed by another worker, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidTransition: { description: Invalid state transition, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

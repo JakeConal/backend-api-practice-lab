@@ -1,0 +1,58 @@
+openapi: 3.0.3
+info: { title: "0060 - Blog CMS with Draft/Publish Workflow", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: posts }, { name: public }]
+paths:
+  /posts:
+    post:
+      tags: [posts]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { title: { type: string }, body: { type: string }, slug: { type: string } }, required: [title, body, slug] } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }, "400": { $ref: "#/components/responses/BadRequest" } }
+  /posts/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [posts]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { title: { type: string }, body: { type: string } } } } } }
+      responses: { "200": { description: Updated (new version), content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /posts/{id}/publish:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [posts]
+      requestBody: { content: { application/json: { schema: { type: object, properties: { publish_at: { type: string, format: date-time, nullable: true } } } } } }
+      responses: { "200": { description: Published/scheduled, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /posts/{id}/unpublish:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [posts]
+      responses: { "200": { description: Unpublished, content: { application/json: { schema: { $ref: "#/components/schemas/Post" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /posts/{id}/versions:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [posts]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/PostVersion" } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /public/posts/{slug}:
+    parameters: [{ name: slug, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [public]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PostVersion" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Post:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        status: { type: string, enum: [draft, scheduled, published] }
+        scheduled_publish_at: { type: string, format: date-time, nullable: true }
+      required: [id, slug, status]
+    PostVersion:
+      type: object
+      properties: { id: { type: string, format: uuid }, title: { type: string }, body: { type: string }, created_at: { type: string, format: date-time } }
+      required: [id, title, body, created_at]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

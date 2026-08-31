@@ -1,0 +1,77 @@
+openapi: 3.0.3
+info: { title: "0057 - Support Ticket System", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: tickets }]
+paths:
+  /tickets:
+    post:
+      tags: [tickets]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { subject: { type: string }, body: { type: string }, priority: { type: string, enum: [low, normal, high, urgent] }, customer_id: { type: string } }, required: [subject, body, customer_id] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } } }
+    get:
+      tags: [tickets]
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [open, pending, resolved, closed] } }
+        - { name: priority, in: query, schema: { type: string, enum: [low, normal, high, urgent] } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TicketPage" } } } } }
+  /tickets/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [tickets]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/TicketWithReplies" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /tickets/{id}/replies:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [tickets]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { body: { type: string }, internal: { type: boolean, default: false }, author_id: { type: string } }, required: [body, author_id] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Reply" } } } }, "400": { $ref: "#/components/responses/InvalidTransition" }, "404": { $ref: "#/components/responses/NotFound" } }
+  /tickets/{id}/assign:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [tickets]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { assignee_id: { type: string } }, required: [assignee_id] } } } }
+      responses: { "200": { description: Assigned, content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /tickets/{id}/status:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [tickets]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { status: { type: string, enum: [open, pending, resolved, closed] } }, required: [status] } } } }
+      responses: { "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Ticket" } } } }, "400": { $ref: "#/components/responses/InvalidTransition" }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Ticket:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        subject: { type: string }
+        customer_id: { type: string }
+        assignee_id: { type: string, nullable: true }
+        priority: { type: string, enum: [low, normal, high, urgent] }
+        status: { type: string, enum: [open, pending, resolved, closed] }
+      required: [id, subject, customer_id, priority, status]
+    Reply:
+      type: object
+      properties: { id: { type: string, format: uuid }, author_id: { type: string }, body: { type: string }, internal: { type: boolean }, created_at: { type: string, format: date-time } }
+      required: [id, author_id, body, internal, created_at]
+    TicketWithReplies:
+      allOf:
+        - $ref: "#/components/schemas/Ticket"
+        - type: object
+          properties: { replies: { type: array, items: { $ref: "#/components/schemas/Reply" } } }
+    TicketPage:
+      type: object
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Ticket" } }, page: { type: integer }, page_size: { type: integer }, total: { type: integer } }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    InvalidTransition: { description: Invalid state transition, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
