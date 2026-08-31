@@ -1,0 +1,230 @@
+openapi: 3.0.3
+info:
+  title: 0019 - Scheduled Report Generator
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: reports
+  - name: schedules
+paths:
+  /reports:
+    post:
+      tags: [reports]
+      summary: Request an on-demand report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportCreateRequest" }
+      responses:
+        "202":
+          description: Accepted for asynchronous generation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /reports/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [reports]
+      summary: Get report status
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /reports/{id}/download:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [reports]
+      summary: Download the completed report file
+      responses:
+        "200":
+          description: File stream
+          content:
+            text/csv:
+              schema: { type: string, format: binary }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NotReady" }
+  /schedules:
+    post:
+      tags: [schedules]
+      summary: Create a recurring schedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ScheduleCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Schedule" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /schedules/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [schedules]
+      summary: Get a schedule's config
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Schedule" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /schedules/{id}/pause:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [schedules]
+      summary: Pause a schedule
+      responses:
+        "200":
+          description: Paused
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Schedule" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /schedules/{id}/resume:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [schedules]
+      summary: Resume a paused schedule
+      responses:
+        "200":
+          description: Resumed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Schedule" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /schedules/{id}/runs:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [schedules]
+      summary: List past runs (report records) for a schedule
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated report runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReportPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    ReportType:
+      type: string
+      enum: [sales_summary, user_activity]
+    ReportStatus:
+      type: string
+      enum: [pending, processing, completed, failed]
+    Report:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        schedule_id: { type: string, format: uuid, nullable: true }
+        type: { $ref: "#/components/schemas/ReportType" }
+        status: { $ref: "#/components/schemas/ReportStatus" }
+        start_date: { type: string, format: date, nullable: true }
+        end_date: { type: string, format: date, nullable: true }
+        download_url: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time, nullable: true }
+      required: [id, type, status, created_at]
+    ReportCreateRequest:
+      type: object
+      properties:
+        type: { $ref: "#/components/schemas/ReportType" }
+        start_date: { type: string, format: date }
+        end_date: { type: string, format: date }
+      required: [type, start_date, end_date]
+    ReportPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Report" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Schedule:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/ReportType" }
+        cron: { type: string }
+        timezone: { type: string }
+        paused: { type: boolean }
+        created_at: { type: string, format: date-time }
+      required: [id, type, cron, timezone, paused, created_at]
+    ScheduleCreateRequest:
+      type: object
+      properties:
+        type: { $ref: "#/components/schemas/ReportType" }
+        cron: { type: string, description: "5-field cron expression" }
+        timezone: { type: string, default: "UTC" }
+      required: [type, cron]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Report or schedule not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotReady:
+      description: Report is not yet completed
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
