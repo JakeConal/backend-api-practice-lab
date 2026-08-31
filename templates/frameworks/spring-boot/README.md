@@ -49,6 +49,18 @@ spring-boot/
 
 ## Project Initialization
 
+**Fastest path — copy the ready-made, verified scaffold:**
+```bash
+cp -r templates/frameworks/spring-boot/scaffold problems/NNNN-slug/implementations/spring-boot
+cd problems/NNNN-slug/implementations/spring-boot
+chmod +x mvnw
+```
+See `templates/frameworks/spring-boot/scaffold/README.md` for what's
+included and next steps. This scaffold is locally build/test/run verified
+(Spring Boot 3.5.6 / Java 21).
+
+**From scratch instead:**
+
 Run from inside the problem's `implementations/spring-boot/` folder (create
 it first: `mkdir -p problems/NNNN-slug/implementations/spring-boot`).
 
