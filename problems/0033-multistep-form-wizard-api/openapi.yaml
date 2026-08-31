@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info:
+  title: 0033 - Multi-Step Form Wizard API
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: wizards }]
+paths:
+  /wizards:
+    post:
+      tags: [wizards]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/WizardSession" } } } }
+  /wizards/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [wizards]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WizardSession" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [wizards]
+      responses:
+        "204": { description: Abandoned }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /wizards/{id}/steps/{stepName}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: stepName, in: path, required: true, schema: { type: string, enum: [profile, address, preferences, review] } }
+    put:
+      tags: [wizards]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/StepResult" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /wizards/{id}/complete:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [wizards]
+      responses:
+        "200": { description: Completed, content: { application/json: { schema: { type: object } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Incomplete" }
+components:
+  schemas:
+    StepResult:
+      type: object
+      properties:
+        step: { type: string }
+        complete: { type: boolean }
+        data: { type: object, nullable: true }
+      required: [step, complete]
+    WizardSession:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        current_step: { type: string }
+        steps:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/StepResult" }
+      required: [id, current_step, steps]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Step data failed validation
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Wizard session not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Incomplete:
+      description: One or more required steps are not complete
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
