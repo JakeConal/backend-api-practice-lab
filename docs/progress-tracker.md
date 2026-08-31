@@ -28,6 +28,26 @@ Legend: ✅ done · 🚧 in progress · ⬜ not started · ➖ not planned
 | 0018 | [Idempotent Payment API](../problems/0018-idempotent-payment-api/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 0019 | [Scheduled Report Generator](../problems/0019-scheduled-report-generator/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 0020 | [Chat Fan-out via Message Queue](../problems/0020-chat-fanout-message-queue/README.md) | 🔴 Expert | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0021 | [TOTP Two-Factor Authentication](../problems/0021-totp-two-factor-auth/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0022 | [Bulk CSV Import Pipeline](../problems/0022-bulk-csv-import-pipeline/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0023 | [Event-Sourced Bank Ledger](../problems/0023-event-sourced-bank-ledger/README.md) | 🔴 Expert | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0024 | [GDPR Data Export & Deletion](../problems/0024-gdpr-data-export-deletion/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0025 | [API Key Management](../problems/0025-api-key-management/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0026 | [Geospatial Nearby Search](../problems/0026-geospatial-nearby-search/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0027 | [Leaderboard Ranking Service](../problems/0027-leaderboard-ranking-service/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0028 | [Live Poll with Real-Time Results](../problems/0028-live-poll-realtime-results/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0029 | [Abandoned Cart Auto-Expiry](../problems/0029-abandoned-cart-auto-expiry/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0030 | [Email Verification Flow](../problems/0030-email-verification-flow/README.md) | 🟢 Beginner | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0031 | [Circuit Breaker Proxy](../problems/0031-circuit-breaker-proxy/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0032 | [Async Image Thumbnail Pipeline](../problems/0032-async-image-thumbnail-pipeline/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0033 | [Multi-Step Form Wizard API](../problems/0033-multistep-form-wizard-api/README.md) | 🟢 Beginner | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0034 | [Dynamic API Gateway Routing](../problems/0034-dynamic-api-gateway-routing/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0035 | [Subscription Billing Cycle](../problems/0035-subscription-billing-cycle/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0036 | [Distributed Cache Invalidation](../problems/0036-distributed-cache-invalidation/README.md) | 🟠 Advanced | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0037 | [Service Health Aggregator](../problems/0037-service-health-aggregator/README.md) | 🟢 Beginner | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0038 | [Content Moderation Queue](../problems/0038-content-moderation-queue/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0039 | [API Versioning Gateway](../problems/0039-api-versioning-gateway/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 0040 | [Collaborative Doc with Optimistic Locking](../problems/0040-collaborative-doc-optimistic-lock/README.md) | 🟡 Intermediate | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 
 ## Concepts coverage
 
