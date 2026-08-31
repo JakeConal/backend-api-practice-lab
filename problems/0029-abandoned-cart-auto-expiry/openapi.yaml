@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: 0029 - Abandoned Cart Auto-Expiry
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: carts }]
+paths:
+  /carts:
+    post:
+      tags: [carts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CartCreateRequest" } } }
+      responses:
+        "201": { description: Created (or existing active cart returned), content: { application/json: { schema: { $ref: "#/components/schemas/Cart" } } } }
+  /carts/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [carts]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Cart" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /carts/{id}/items:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [carts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ItemRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Cart" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /carts/{id}/items/{sku}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: sku, in: path, required: true, schema: { type: string } }
+    delete:
+      tags: [carts]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Cart" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /carts/{id}/checkout:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [carts]
+      responses:
+        "200": { description: Converted, content: { application/json: { schema: { $ref: "#/components/schemas/Cart" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /users/{userId}/carts:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [carts]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Cart" } } } } }
+components:
+  schemas:
+    CartItem:
+      type: object
+      properties: { sku: { type: string }, quantity: { type: integer } }
+      required: [sku, quantity]
+    Cart:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string }
+        status: { type: string, enum: [active, abandoned, converted] }
+        items: { type: array, items: { $ref: "#/components/schemas/CartItem" } }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+      required: [id, user_id, status, items, expires_at, created_at]
+    CartCreateRequest:
+      type: object
+      properties: { user_id: { type: string } }
+      required: [user_id]
+    ItemRequest:
+      type: object
+      properties:
+        sku: { type: string }
+        quantity: { type: integer, minimum: 1 }
+      required: [sku, quantity]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    NotFound:
+      description: Cart not found or expired
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Conflict:
+      description: Cart already converted
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
