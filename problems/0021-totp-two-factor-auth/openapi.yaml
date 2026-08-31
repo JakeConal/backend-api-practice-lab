@@ -40,7 +40,7 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/LoginRequest" } } }
       responses:
-        "200": { description: Password step OK (full tokens, or mfa_required), content: { application/json: { schema: { $ref: "#/components/schemas/LoginStepResult" } } } }
+        "200": { description: "Password step OK (full tokens, or mfa_required)", content: { application/json: { schema: { $ref: "#/components/schemas/LoginStepResult" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /2fa/login:
     post:
