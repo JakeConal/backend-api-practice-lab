@@ -1,0 +1,129 @@
+openapi: 3.0.3
+info:
+  title: 0008 - Real-Time Order Status Tracker (REST portion)
+  description: >
+    Canonical REST API contract. Note: this problem also includes a
+    WebSocket endpoint (WS /orders/{id}/watch) which OpenAPI 3.0 cannot
+    describe — see the "WebSocket" section of README.md for that contract.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: orders
+paths:
+  /orders:
+    post:
+      tags: [orders]
+      summary: Create an order
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OrderCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /orders/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [orders]
+      summary: Get current order status
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /orders/{id}/status:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      tags: [orders]
+      summary: Update order status (staff action)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StatusUpdateRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  schemas:
+    OrderStatus:
+      type: string
+      enum: [placed, confirmed, preparing, out_for_delivery, delivered, cancelled]
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        customer_id: { type: string }
+        status: { $ref: "#/components/schemas/OrderStatus" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+      required: [id, customer_id, status, created_at, updated_at]
+    OrderItem:
+      type: object
+      properties:
+        sku: { type: string }
+        qty: { type: integer, minimum: 1 }
+      required: [sku, qty]
+    OrderCreateRequest:
+      type: object
+      properties:
+        customer_id: { type: string, minLength: 1 }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/OrderItem" }
+          minItems: 1
+      required: [customer_id, items]
+    StatusUpdateRequest:
+      type: object
+      properties:
+        status: { $ref: "#/components/schemas/OrderStatus" }
+      required: [status]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Order not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Illegal status transition
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
