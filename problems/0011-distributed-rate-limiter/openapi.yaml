@@ -1,0 +1,169 @@
+openapi: 3.0.3
+info:
+  title: 0011 - Distributed Rate Limiter Service
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: policies
+  - name: check
+paths:
+  /policies:
+    post:
+      tags: [policies]
+      summary: Register a rate limit policy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PolicyCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /policies/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [policies]
+      summary: Get a policy
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Policy" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /check:
+    post:
+      tags: [check]
+      summary: Atomically check and consume quota for a key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckRequest" }
+      responses:
+        "200":
+          description: Allow/deny decision (200 regardless of allowed value)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /status:
+    get:
+      tags: [check]
+      summary: Inspect a key's current usage without consuming quota
+      parameters:
+        - name: policy_id
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: key
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Current usage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckResult" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /overrides/{key}:
+    parameters:
+      - name: key
+        in: path
+        required: true
+        schema: { type: string }
+    put:
+      tags: [policies]
+      summary: Set a per-key override limit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OverrideRequest" }
+      responses:
+        "200":
+          description: Override set
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Override" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    Policy:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        limit: { type: integer }
+        window_seconds: { type: integer }
+      required: [id, name, limit, window_seconds]
+    PolicyCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        limit: { type: integer, minimum: 1 }
+        window_seconds: { type: integer, minimum: 1 }
+      required: [name, limit, window_seconds]
+    CheckRequest:
+      type: object
+      properties:
+        policy_id: { type: string, format: uuid }
+        key: { type: string, minLength: 1 }
+      required: [policy_id, key]
+    CheckResult:
+      type: object
+      properties:
+        allowed: { type: boolean }
+        remaining: { type: integer }
+        limit: { type: integer }
+        reset_at: { type: string, format: date-time }
+        retry_after: { type: integer, nullable: true, description: "Seconds, present only when allowed=false" }
+      required: [allowed, remaining, limit, reset_at]
+    Override:
+      type: object
+      properties:
+        key: { type: string }
+        policy_id: { type: string, format: uuid }
+        limit: { type: integer }
+      required: [key, policy_id, limit]
+    OverrideRequest:
+      type: object
+      properties:
+        policy_id: { type: string, format: uuid }
+        limit: { type: integer, minimum: 1 }
+      required: [policy_id, limit]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Policy not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
