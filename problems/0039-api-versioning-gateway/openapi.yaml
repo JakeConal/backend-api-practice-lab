@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: 0039 - API Versioning Gateway
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: v1 }, { name: v2 }, { name: meta }]
+paths:
+  /v1/profiles/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [v1]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileV1" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [v1]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProfileV1Request" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileV1" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /v2/profiles/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [v2]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileV2" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [v2]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProfileV2Request" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProfileV2" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /versions:
+    get:
+      tags: [meta]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        version: { type: string }
+                        deprecated: { type: boolean }
+                        sunset_date: { type: string, format: date, nullable: true }
+                      required: [version, deprecated]
+components:
+  schemas:
+    ProfileV1:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string } }
+      required: [id, name]
+    ProfileV1Request:
+      type: object
+      properties: { name: { type: string, minLength: 1 } }
+      required: [name]
+    ProfileV2:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        first_name: { type: string }
+        last_name: { type: string }
+      required: [id, first_name, last_name]
+    ProfileV2Request:
+      type: object
+      properties:
+        first_name: { type: string, minLength: 1 }
+        last_name: { type: string }
+      required: [first_name, last_name]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    NotFound:
+      description: Profile not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
