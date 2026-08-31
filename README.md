@@ -101,11 +101,20 @@ references (notes, commits, branches) stable.
 
 ## Initializing a framework implementation
 
-Each `templates/frameworks/<name>/README.md` now includes a **Project
-Initialization** section (exact init commands/CLI flags) and a
-**Pre-implementation checklist** (health-check route, DB/cache wiring,
-test harness, Swagger/OpenAPI wiring) to run through *before* writing real
-business logic. Read the one for the framework you're about to use:
+Each `templates/frameworks/<name>/scaffold/` now contains a **working,
+copy-ready starter project** — not just instructions. Go, FastAPI, and
+Spring Boot scaffolds are locally build/test/run verified (compiles, all
+tests pass, live server responds correctly). The NestJS scaffold is
+likewise fully verified (build + unit tests + e2e tests + live server).
+The C++ scaffold follows the same conventions but is **not** locally
+build-verified (no C++ toolchain was available when authoring it) — build
+it yourself and expect to fix minor issues.
+
+Each `templates/frameworks/<name>/README.md` documents both the fast path
+(copy the scaffold) and a from-scratch path (exact init commands/CLI
+flags), plus a **Pre-implementation checklist** (health-check route,
+DB/cache wiring, test harness, Swagger/OpenAPI wiring) to run through
+before writing real business logic:
 
 - [Spring Boot](templates/frameworks/spring-boot/README.md)
 - [Go](templates/frameworks/go/README.md)
