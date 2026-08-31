@@ -1,0 +1,219 @@
+openapi: 3.0.3
+info:
+  title: 0007 - Webhook Delivery Service
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: subscriptions
+  - name: events
+  - name: deliveries
+paths:
+  /subscriptions:
+    post:
+      tags: [subscriptions]
+      summary: Register a webhook subscription
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SubscriptionCreateRequest" }
+      responses:
+        "201":
+          description: Created (secret returned in full only here)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [subscriptions]
+      summary: List subscriptions
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated subscriptions (secret masked)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubscriptionPage" }
+  /subscriptions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [subscriptions]
+      summary: Get one subscription (secret masked)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Subscription" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [subscriptions]
+      summary: Delete a subscription
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /subscriptions/{id}/deliveries:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [deliveries]
+      summary: List delivery attempts for a subscription (paginated, newest first)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated deliveries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeliveryPage" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /events:
+    post:
+      tags: [events]
+      summary: Publish an event for delivery to matching subscriptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/EventCreateRequest" }
+      responses:
+        "202":
+          description: Accepted for asynchronous delivery
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EventAccepted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /deliveries/{id}/retry:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [deliveries]
+      summary: Manually retrigger a dead delivery
+      responses:
+        "200":
+          description: Delivery reset to pending
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Delivery" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  schemas:
+    Subscription:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        target_url: { type: string, format: uri }
+        event_types:
+          type: array
+          items: { type: string }
+        secret: { type: string, description: "Full value only on creation; masked afterward" }
+        created_at: { type: string, format: date-time }
+      required: [id, target_url, event_types, created_at]
+    SubscriptionCreateRequest:
+      type: object
+      properties:
+        target_url: { type: string, format: uri }
+        event_types:
+          type: array
+          items: { type: string }
+          minItems: 1
+      required: [target_url, event_types]
+    SubscriptionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Subscription" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    EventCreateRequest:
+      type: object
+      properties:
+        type: { type: string, minLength: 1, maxLength: 100 }
+        payload: { type: object }
+      required: [type, payload]
+    EventAccepted:
+      type: object
+      properties:
+        event_id: { type: string, format: uuid }
+        matched_subscriptions: { type: integer }
+      required: [event_id, matched_subscriptions]
+    Delivery:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        subscription_id: { type: string, format: uuid }
+        event_id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [pending, succeeded, failed, dead]
+        attempt_count: { type: integer }
+        max_attempts: { type: integer }
+        last_status_code: { type: integer, nullable: true }
+        next_retry_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+      required: [id, subscription_id, event_id, status, attempt_count, max_attempts, created_at]
+    DeliveryPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Delivery" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Subscription or delivery not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Delivery is not in a retryable state
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
