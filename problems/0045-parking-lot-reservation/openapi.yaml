@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info: { title: "0045 - Parking Lot Reservation", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: reservations }]
+paths:
+  /spots/available:
+    get:
+      tags: [reservations]
+      parameters:
+        - { name: type, in: query, schema: { type: string, enum: [compact, standard, handicap] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Spot" } } } } } }
+  /reservations:
+    post:
+      tags: [reservations]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ReservationCreateRequest" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }, "400": { $ref: "#/components/responses/BadRequest" }, "409": { $ref: "#/components/responses/Unavailable" } }
+  /reservations/{id}/check-in:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [reservations]
+      responses: { "200": { description: Checked in, content: { application/json: { schema: { $ref: "#/components/schemas/Reservation" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /reservations/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      tags: [reservations]
+      responses: { "204": { description: Canceled }, "404": { $ref: "#/components/responses/NotFound" } }
+  /spots/{id}/reservations:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+      - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+    get:
+      tags: [reservations]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Reservation" } } } } } }
+components:
+  schemas:
+    Spot:
+      type: object
+      properties: { id: { type: string, format: uuid }, type: { type: string, enum: [compact, standard, handicap] } }
+      required: [id, type]
+    Reservation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        spot_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+        checked_in: { type: boolean }
+        status: { type: string, enum: [active, released, canceled] }
+      required: [id, spot_id, starts_at, ends_at, checked_in, status]
+    ReservationCreateRequest:
+      type: object
+      properties:
+        spot_id: { type: string, format: uuid }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+      required: [spot_id, starts_at, ends_at]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Reservation not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Unavailable: { description: Spot unavailable for the requested window, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

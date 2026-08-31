@@ -1,0 +1,62 @@
+openapi: 3.0.3
+info: { title: "0043 - Recipe Ingredient Scaling", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: recipes }]
+paths:
+  /recipes:
+    post:
+      tags: [recipes]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/RecipeCreateRequest" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Recipe" } } } }, "400": { $ref: "#/components/responses/BadRequest" } }
+    get:
+      tags: [recipes]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RecipePage" } } } } }
+  /recipes/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: servings, in: query, schema: { type: integer, minimum: 1 } }
+    get:
+      tags: [recipes]
+      responses: { "200": { description: OK (scaled if servings given), content: { application/json: { schema: { $ref: "#/components/schemas/Recipe" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+    patch:
+      tags: [recipes]
+      requestBody: { content: { application/json: { schema: { type: object } } } }
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Recipe" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+    delete:
+      tags: [recipes]
+      responses: { "204": { description: Deleted }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Ingredient:
+      type: object
+      properties: { ingredient: { type: string }, quantity: { type: number }, unit: { type: string } }
+      required: [ingredient, quantity, unit]
+    Recipe:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        servings: { type: integer }
+        ingredients: { type: array, items: { $ref: "#/components/schemas/Ingredient" } }
+      required: [id, name, servings, ingredients]
+    RecipeCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1 }
+        base_servings: { type: integer, minimum: 1 }
+        ingredients: { type: array, items: { $ref: "#/components/schemas/Ingredient" }, minItems: 1 }
+      required: [name, base_servings, ingredients]
+    RecipePage:
+      type: object
+      properties: { items: { type: array, items: { $ref: "#/components/schemas/Recipe" } }, page: { type: integer }, page_size: { type: integer }, total: { type: integer } }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Recipe not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

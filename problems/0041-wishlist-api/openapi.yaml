@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info: { title: "0041 - Wishlist API", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: wishlist }]
+paths:
+  /users/{userId}/wishlist/{productId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string } }
+      - { name: productId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [wishlist]
+      responses: { "204": { description: Added (idempotent) } }
+    delete:
+      tags: [wishlist]
+      responses: { "204": { description: Removed (idempotent) } }
+    get:
+      tags: [wishlist]
+      responses:
+        "200":
+          description: OK
+          content: { application/json: { schema: { type: object, properties: { in_wishlist: { type: boolean } }, required: [in_wishlist] } } }
+  /users/{userId}/wishlist:
+    parameters: [{ name: userId, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [wishlist]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/WishlistPage" } } } }
+    delete:
+      tags: [wishlist]
+      responses: { "204": { description: Cleared } }
+components:
+  schemas:
+    WishlistItem:
+      type: object
+      properties:
+        product_id: { type: string, format: uuid }
+        name: { type: string }
+        price: { type: number }
+        added_at: { type: string, format: date-time }
+      required: [product_id, name, price, added_at]
+    WishlistPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WishlistItem" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]

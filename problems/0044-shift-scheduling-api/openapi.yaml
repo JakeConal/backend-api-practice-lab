@@ -1,0 +1,70 @@
+openapi: 3.0.3
+info: { title: "0044 - Shift Scheduling API", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: shifts }]
+paths:
+  /shifts:
+    post:
+      tags: [shifts]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ShiftCreateRequest" } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Shift" } } } }, "400": { $ref: "#/components/responses/BadRequest" }, "409": { $ref: "#/components/responses/Overlap" } }
+    get:
+      tags: [shifts]
+      parameters: [{ name: date, in: query, required: true, schema: { type: string, format: date } }]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Shift" } } } } } }
+  /employees/{id}/shifts:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: from, in: query, required: true, schema: { type: string, format: date } }
+      - { name: to, in: query, required: true, schema: { type: string, format: date } }
+    get:
+      tags: [shifts]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Shift" } } } } } }
+  /shifts/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [shifts]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/ShiftCreateRequest" } } } }
+      responses: { "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Shift" } } } }, "404": { $ref: "#/components/responses/NotFound" }, "409": { $ref: "#/components/responses/Overlap" } }
+    delete:
+      tags: [shifts]
+      responses: { "204": { description: Canceled }, "404": { $ref: "#/components/responses/NotFound" } }
+  /shifts/swap:
+    post:
+      tags: [shifts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { shift_id_a: { type: string, format: uuid }, shift_id_b: { type: string, format: uuid } }
+              required: [shift_id_a, shift_id_b]
+      responses: { "200": { description: Swapped, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Shift" } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Shift:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        employee_id: { type: string }
+        role: { type: string, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+      required: [id, employee_id, starts_at, ends_at]
+    ShiftCreateRequest:
+      type: object
+      properties:
+        employee_id: { type: string }
+        role: { type: string, nullable: true }
+        starts_at: { type: string, format: date-time }
+        ends_at: { type: string, format: date-time }
+      required: [employee_id, starts_at, ends_at]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: Shift not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Overlap: { description: Shift overlaps an existing shift for this employee, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
