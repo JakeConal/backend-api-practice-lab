@@ -1,0 +1,106 @@
+openapi: 3.0.3
+info:
+  title: 0024 - GDPR Data Export & Deletion
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: export }, { name: deletion }]
+paths:
+  /users/{id}/export-requests:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [export]
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/ExportRequest" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /export-requests/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [export]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ExportRequest" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /export-requests/{id}/download:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [export]
+      responses:
+        "200": { description: Archive stream, content: { application/zip: { schema: { type: string, format: binary } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NotReady" }
+  /users/{id}/deletion-requests:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [deletion]
+      responses:
+        "202": { description: Accepted (pending confirmation), content: { application/json: { schema: { $ref: "#/components/schemas/DeletionRequest" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /deletion-requests/{id}/confirm:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [deletion]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ConfirmRequest" } } }
+      responses:
+        "200": { description: Completed, content: { application/json: { schema: { $ref: "#/components/schemas/DeletionRequest" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /users/{id}/requests:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [export, deletion]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  export_requests: { type: array, items: { $ref: "#/components/schemas/ExportRequest" } }
+                  deletion_requests: { type: array, items: { $ref: "#/components/schemas/DeletionRequest" } }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  schemas:
+    ExportRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        status: { type: string, enum: [processing, completed] }
+        requested_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time, nullable: true }
+      required: [id, user_id, status, requested_at]
+    DeletionRequest:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending_confirmation, completed] }
+        confirm_token: { type: string, nullable: true, description: "Returned directly for testability; a real system would email this" }
+        requested_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time, nullable: true }
+      required: [id, user_id, status, requested_at]
+    ConfirmRequest:
+      type: object
+      properties: { confirm_token: { type: string } }
+      required: [confirm_token]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Invalid, expired, or already-consumed confirm token
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: User or request not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotReady:
+      description: Export not yet completed
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
