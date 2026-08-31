@@ -1,0 +1,56 @@
+openapi: 3.0.3
+info:
+  title: 0031 - Circuit Breaker Proxy
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: proxy }, { name: upstream }]
+paths:
+  /proxy/call:
+    post:
+      tags: [proxy]
+      responses:
+        "200": { description: Upstream response passed through }
+        "502": { description: Upstream call failed (circuit still closed/half-open) }
+        "503": { $ref: "#/components/responses/CircuitOpen" }
+  /proxy/status:
+    get:
+      tags: [proxy]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CircuitStatus" } } } }
+  /upstream/toggle:
+    post:
+      tags: [upstream]
+      summary: Mock upstream test control - flip healthy/failing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { healthy: { type: boolean } }
+              required: [healthy]
+      responses:
+        "200": { description: OK }
+components:
+  schemas:
+    CircuitStatus:
+      type: object
+      properties:
+        state: { type: string, enum: [closed, open, half_open] }
+        consecutive_failures: { type: integer }
+        opened_at: { type: string, format: date-time, nullable: true }
+        cooldown_remaining_seconds: { type: integer, nullable: true }
+      required: [state, consecutive_failures]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    CircuitOpen:
+      description: Circuit is open; call was not attempted against the upstream
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
