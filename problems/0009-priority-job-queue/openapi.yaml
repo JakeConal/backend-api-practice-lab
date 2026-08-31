@@ -1,0 +1,201 @@
+openapi: 3.0.3
+info:
+  title: 0009 - Priority Job Queue
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: jobs
+paths:
+  /jobs:
+    post:
+      tags: [jobs]
+      summary: Submit a job
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/JobCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [jobs]
+      summary: List jobs (filterable by status, paginated)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/JobStatus" }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated jobs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobPage" }
+  /jobs/poll:
+    post:
+      tags: [jobs]
+      summary: Atomically claim the next available job (highest priority, then oldest)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PollRequest" }
+      responses:
+        "200":
+          description: A job was claimed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "204": { description: No job currently available }
+  /jobs/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [jobs]
+      summary: Get job status
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /jobs/{id}/complete:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [jobs]
+      summary: Report a claimed job as succeeded
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkerReportRequest" }
+      responses:
+        "200":
+          description: Job marked completed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /jobs/{id}/fail:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    post:
+      tags: [jobs]
+      summary: Report a claimed job as failed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FailRequest" }
+      responses:
+        "200":
+          description: Job requeued or marked dead
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+
+components:
+  schemas:
+    JobStatus:
+      type: string
+      enum: [queued, in_progress, completed, dead]
+    Job:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        priority: { type: integer }
+        payload: { type: object }
+        status: { $ref: "#/components/schemas/JobStatus" }
+        attempt_count: { type: integer }
+        max_attempts: { type: integer }
+        claimed_by: { type: string, nullable: true }
+        visibility_expires_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+      required: [id, priority, payload, status, attempt_count, max_attempts, created_at, updated_at]
+    JobCreateRequest:
+      type: object
+      properties:
+        priority: { type: integer, default: 0 }
+        payload: { type: object }
+        max_attempts: { type: integer, default: 3, minimum: 1 }
+      required: [payload]
+    PollRequest:
+      type: object
+      properties:
+        worker_id: { type: string, minLength: 1 }
+      required: [worker_id]
+    WorkerReportRequest:
+      type: object
+      properties:
+        worker_id: { type: string, minLength: 1 }
+      required: [worker_id]
+    FailRequest:
+      type: object
+      properties:
+        worker_id: { type: string, minLength: 1 }
+        error: { type: string }
+      required: [worker_id]
+    JobPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Job" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Job not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Job not claimable by this worker (already claimed, wrong worker, or wrong state)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
