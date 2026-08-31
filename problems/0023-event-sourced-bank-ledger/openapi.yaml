@@ -1,0 +1,124 @@
+openapi: 3.0.3
+info:
+  title: 0023 - Event-Sourced Bank Ledger
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: accounts }, { name: transfers }]
+paths:
+  /accounts:
+    post:
+      tags: [accounts]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Account" } } } }
+  /accounts/{id}/balance:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [accounts]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Balance" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /accounts/{id}/events:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+    get:
+      tags: [accounts]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/EventPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /accounts/{id}/deposit:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [accounts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AmountRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /accounts/{id}/withdraw:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [accounts]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/AmountRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Event" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InsufficientFunds" }
+  /transfers:
+    post:
+      tags: [transfers]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TransferRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/TransferResult" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/InsufficientFunds" }
+components:
+  schemas:
+    Account:
+      type: object
+      properties: { id: { type: string, format: uuid }, created_at: { type: string, format: date-time } }
+      required: [id, created_at]
+    Balance:
+      type: object
+      properties:
+        account_id: { type: string, format: uuid }
+        balance_cents: { type: integer }
+        as_of_event_seq: { type: integer }
+      required: [account_id, balance_cents, as_of_event_seq]
+    Event:
+      type: object
+      properties:
+        event_id: { type: string, format: uuid }
+        account_id: { type: string, format: uuid }
+        seq: { type: integer }
+        type: { type: string, enum: [AccountOpened, Deposited, Withdrawn, TransferOut, TransferIn] }
+        amount_cents: { type: integer, nullable: true }
+        at: { type: string, format: date-time }
+      required: [event_id, account_id, seq, type, at]
+    EventPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Event" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    AmountRequest:
+      type: object
+      properties: { amount_cents: { type: integer, minimum: 1 } }
+      required: [amount_cents]
+    TransferRequest:
+      type: object
+      properties:
+        from_account_id: { type: string, format: uuid }
+        to_account_id: { type: string, format: uuid }
+        amount_cents: { type: integer, minimum: 1 }
+      required: [from_account_id, to_account_id, amount_cents]
+    TransferResult:
+      type: object
+      properties:
+        from_event: { $ref: "#/components/schemas/Event" }
+        to_event: { $ref: "#/components/schemas/Event" }
+      required: [from_event, to_event]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    NotFound:
+      description: Account not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InsufficientFunds:
+      description: Withdrawal/transfer would overdraw the account
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
