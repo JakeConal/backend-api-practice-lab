@@ -1,0 +1,91 @@
+openapi: 3.0.3
+info:
+  title: 0040 - Collaborative Document with Optimistic Locking
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: documents }]
+paths:
+  /documents:
+    post:
+      tags: [documents]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { content: { type: string, default: "" } } } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+  /documents/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [documents]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [documents]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/UpdateRequest" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Document" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/VersionConflict" }
+  /documents/{id}/history:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    get:
+      tags: [documents]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/HistoryPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  schemas:
+    Document:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        content: { type: string }
+        version: { type: integer }
+      required: [id, content, version]
+    UpdateRequest:
+      type: object
+      properties:
+        content: { type: string }
+        expected_version: { type: integer, minimum: 1 }
+      required: [content, expected_version]
+    HistoryEntry:
+      type: object
+      properties:
+        content: { type: string }
+        version: { type: integer }
+        edited_at: { type: string, format: date-time }
+      required: [content, version, edited_at]
+    HistoryPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/HistoryEntry" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Missing expected_version
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Document not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    VersionConflict:
+      description: Document has been updated since the client's expected_version
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
