@@ -1,0 +1,162 @@
+openapi: 3.0.3
+info:
+  title: 0006 - Nested Comment System
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: comments
+paths:
+  /posts/{postId}/comments:
+    parameters:
+      - name: postId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [comments]
+      summary: List top-level comments with nested replies (paginated)
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated top-level comments, each with nested replies
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CommentPage" }
+    post:
+      tags: [comments]
+      summary: Create a top-level comment or a reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /comments/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [comments]
+      summary: Get a single comment
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [comments]
+      summary: Edit a comment's body (original author only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CommentPatchRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Comment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [comments]
+      summary: Soft-delete a comment (original author only)
+      responses:
+        "204": { description: Soft-deleted }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    Comment:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        post_id: { type: string, format: uuid }
+        parent_id: { type: string, format: uuid, nullable: true }
+        author_id: { type: string }
+        body: { type: string }
+        deleted: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        reply_count: { type: integer }
+      required: [id, post_id, parent_id, author_id, body, deleted, created_at, updated_at]
+    CommentNode:
+      allOf:
+        - $ref: "#/components/schemas/Comment"
+        - type: object
+          properties:
+            replies:
+              type: array
+              items: { $ref: "#/components/schemas/CommentNode" }
+    CommentCreateRequest:
+      type: object
+      properties:
+        author_id: { type: string, minLength: 1, maxLength: 100 }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        parent_id: { type: string, format: uuid, nullable: true }
+      required: [author_id, body]
+    CommentPatchRequest:
+      type: object
+      properties:
+        author_id: { type: string, description: "Used to verify ownership; not changed" }
+        body: { type: string, minLength: 1, maxLength: 2000 }
+      required: [author_id, body]
+    CommentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/CommentNode" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer, description: "Count of top-level comments only" }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error (invalid body, mismatched post, max depth exceeded)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: author_id does not match the comment's original author
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Post or comment not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
