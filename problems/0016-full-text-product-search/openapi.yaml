@@ -1,0 +1,104 @@
+openapi: 3.0.3
+info:
+  title: 0016 - Full-Text Product Search
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: search
+  - name: products
+paths:
+  /search:
+    get:
+      tags: [search]
+      summary: Full-text search with relevance ranking and snippets
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Ranked, paginated search results
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResultPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      tags: [products]
+      summary: Get one product
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Product" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        category: { type: string }
+      required: [id, name, category]
+    SearchResult:
+      allOf:
+        - $ref: "#/components/schemas/Product"
+        - type: object
+          properties:
+            score: { type: number, format: float }
+            snippet: { type: string, description: "HTML snippet with <mark> around matched terms" }
+          required: [score, snippet]
+    SearchResultPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SearchResult" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+        query: { type: string }
+      required: [items, page, page_size, total, query]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error (e.g. empty q)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Product not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
