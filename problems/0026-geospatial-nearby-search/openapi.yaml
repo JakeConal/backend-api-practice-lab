@@ -1,0 +1,85 @@
+openapi: 3.0.3
+info:
+  title: 0026 - Geospatial Nearby Search
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: places }]
+paths:
+  /places:
+    post:
+      tags: [places]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/PlaceCreateRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Place" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /places/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [places]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Place" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /places/nearby:
+    get:
+      tags: [places]
+      parameters:
+        - { name: lat, in: query, required: true, schema: { type: number, minimum: -90, maximum: 90 } }
+        - { name: lng, in: query, required: true, schema: { type: number, minimum: -180, maximum: 180 } }
+        - { name: radius_km, in: query, required: true, schema: { type: number, minimum: 0.1, maximum: 100 } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: Sorted nearest-first, content: { application/json: { schema: { $ref: "#/components/schemas/NearbyPage" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+components:
+  schemas:
+    Place:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        category: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+      required: [id, name, category, lat, lng]
+    PlaceCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        category: { type: string, minLength: 1, maxLength: 100 }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        lng: { type: number, minimum: -180, maximum: 180 }
+      required: [name, category, lat, lng]
+    NearbyPlace:
+      allOf:
+        - $ref: "#/components/schemas/Place"
+        - type: object
+          properties: { distance_km: { type: number } }
+          required: [distance_km]
+    NearbyPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/NearbyPlace" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error (invalid lat/lng/radius)
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Place not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
