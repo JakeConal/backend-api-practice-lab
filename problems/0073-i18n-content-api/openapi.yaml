@@ -1,0 +1,42 @@
+openapi: 3.0.3
+info: { title: "0073 - i18n Content API", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: resources }]
+paths:
+  /resources/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: locale, in: query, schema: { type: string } }
+      - { name: Accept-Language, in: header, schema: { type: string } }
+    get:
+      tags: [resources]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ResolvedContent" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /resources/{id}/locales:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [resources]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: string } } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /resources/{id}/translations/{locale}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: locale, in: path, required: true, schema: { type: string } }
+    put:
+      tags: [resources]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { content: { type: string } }, required: [content] } } } }
+      responses: { "200": { description: Upserted } }
+components:
+  schemas:
+    ResolvedContent:
+      type: object
+      properties:
+        resource_id: { type: string }
+        content: { type: string }
+        resolved_locale: { type: string }
+        requested_locale: { type: string, nullable: true }
+      required: [resource_id, content, resolved_locale]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Resource not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

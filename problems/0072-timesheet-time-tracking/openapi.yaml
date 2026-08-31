@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info: { title: "0072 - Timesheet & Time Tracking", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: timesheets }]
+paths:
+  /users/{id}/clock-in:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [timesheets]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { project_id: { type: string } }, required: [project_id] } } } }
+      responses: { "201": { description: Clocked in, content: { application/json: { schema: { $ref: "#/components/schemas/TimeEntry" } } } }, "409": { $ref: "#/components/responses/AlreadyClockedIn" } }
+  /users/{id}/clock-out:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [timesheets]
+      responses: { "200": { description: Clocked out, content: { application/json: { schema: { $ref: "#/components/schemas/TimeEntry" } } } }, "404": { $ref: "#/components/responses/NoOpenEntry" } }
+  /users/{id}/entries:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [timesheets]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { project_id: { type: string }, started_at: { type: string, format: date-time }, ended_at: { type: string, format: date-time } }, required: [project_id, started_at, ended_at] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/TimeEntry" } } } }, "409": { $ref: "#/components/responses/Overlap" } }
+  /users/{id}/weekly-summary:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: week, in: query, required: true, schema: { type: string } }
+    get:
+      tags: [timesheets]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object, properties: { project_id: { type: string }, total_hours: { type: number } } } } } } } }
+  /users/{id}/timesheets/{week}/submit:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: week, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [timesheets]
+      responses: { "200": { description: Submitted, content: { application/json: { schema: { $ref: "#/components/schemas/Timesheet" } } } } }
+  /timesheets/{id}/approve:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [timesheets]
+      responses: { "200": { description: Approved, content: { application/json: { schema: { $ref: "#/components/schemas/Timesheet" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /timesheets/{id}/reject:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    post:
+      tags: [timesheets]
+      responses: { "200": { description: Rejected, content: { application/json: { schema: { $ref: "#/components/schemas/Timesheet" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    TimeEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        project_id: { type: string }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time, nullable: true }
+      required: [id, project_id, started_at]
+    Timesheet:
+      type: object
+      properties: { id: { type: string, format: uuid }, week: { type: string }, status: { type: string, enum: [draft, submitted, approved, rejected] } }
+      required: [id, week, status]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    AlreadyClockedIn: { description: An entry is already open, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NoOpenEntry: { description: No open entry to clock out of, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Overlap: { description: Entry overlaps an existing entry, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

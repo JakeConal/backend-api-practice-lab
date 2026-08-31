@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info: { title: "0075 - QR Code Campaign Tracker", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: qr-codes }]
+paths:
+  /qr-codes:
+    post:
+      tags: [qr-codes]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { destination_url: { type: string, format: uri }, campaign: { type: string } }, required: [destination_url, campaign] } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/QrCode" } } } } }
+  /qr-codes/{code}/image:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [qr-codes]
+      responses: { "200": { description: OK, content: { image/png: { schema: { type: string, format: binary } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /q/{code}:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [qr-codes]
+      responses: { "302": { description: Redirect to destination }, "404": { $ref: "#/components/responses/NotFound" }, "410": { $ref: "#/components/responses/Deactivated" } }
+  /qr-codes/{code}/analytics:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [qr-codes]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  code: { type: string }
+                  total_scans: { type: integer }
+                  scans_by_day: { type: array, items: { type: object, properties: { date: { type: string, format: date }, count: { type: integer } } } }
+                  device_breakdown: { type: object, additionalProperties: { type: integer } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /qr-codes/{code}/deactivate:
+    parameters: [{ name: code, in: path, required: true, schema: { type: string } }]
+    post:
+      tags: [qr-codes]
+      responses: { "200": { description: Deactivated, content: { application/json: { schema: { $ref: "#/components/schemas/QrCode" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /campaigns/{name}/qr-codes:
+    parameters: [{ name: name, in: path, required: true, schema: { type: string } }]
+    get:
+      tags: [qr-codes]
+      responses: { "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/QrCode" } } } } } }
+components:
+  schemas:
+    QrCode:
+      type: object
+      properties: { code: { type: string }, destination_url: { type: string, format: uri }, campaign: { type: string }, active: { type: boolean } }
+      required: [code, destination_url, campaign, active]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: QR code not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Deactivated: { description: QR code has been deactivated, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

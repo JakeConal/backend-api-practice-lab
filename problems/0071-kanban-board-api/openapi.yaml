@@ -1,0 +1,60 @@
+openapi: 3.0.3
+info: { title: "0071 - Kanban Board API", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: boards }, { name: cards }]
+paths:
+  /boards:
+    post:
+      tags: [boards]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { name: { type: string }, columns: { type: array, items: { type: string } } }, required: [name, columns] } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Board" } } } } }
+  /boards/{id}/columns/{colId}/cards:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: colId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [cards]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { title: { type: string } }, required: [title] } } } }
+      responses: { "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Card" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /cards/{id}/move:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [cards]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { target_column_id: { type: string, format: uuid }, position: { type: integer, minimum: 0 } }, required: [target_column_id, position] } } }
+      responses: { "200": { description: Moved, content: { application/json: { schema: { $ref: "#/components/schemas/Card" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+  /boards/{id}/columns/reorder:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    patch:
+      tags: [boards]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, properties: { column_ids: { type: array, items: { type: string, format: uuid } } }, required: [column_ids] } } } }
+      responses: { "200": { description: Reordered, content: { application/json: { schema: { $ref: "#/components/schemas/Board" } } } }, "400": { $ref: "#/components/responses/BadRequest" } }
+  /boards/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [boards]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Board" } } } }, "404": { $ref: "#/components/responses/NotFound" } }
+components:
+  schemas:
+    Card:
+      type: object
+      properties: { id: { type: string, format: uuid }, title: { type: string }, position: { type: integer } }
+      required: [id, title, position]
+    Column:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string }, position: { type: integer }, cards: { type: array, items: { $ref: "#/components/schemas/Card" } } }
+      required: [id, name, position]
+    Board:
+      type: object
+      properties: { id: { type: string, format: uuid }, name: { type: string }, columns: { type: array, items: { $ref: "#/components/schemas/Column" } } }
+      required: [id, name, columns]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    NotFound: { description: Not found, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    BadRequest: { description: Validation error, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }

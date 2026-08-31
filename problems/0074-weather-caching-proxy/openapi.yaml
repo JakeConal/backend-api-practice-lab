@@ -1,0 +1,39 @@
+openapi: 3.0.3
+info: { title: "0074 - Weather Caching Proxy", version: "1.0.0" }
+servers: [{ url: http://localhost:8080 }]
+tags: [{ name: weather }]
+paths:
+  /weather:
+    parameters: [{ name: location, in: query, required: true, schema: { type: string } }]
+    get:
+      tags: [weather]
+      responses: { "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Weather" } } } }, "503": { $ref: "#/components/responses/Unavailable" } }
+  /cache/stats:
+    get:
+      tags: [weather]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: { hits: { type: integer }, misses: { type: integer }, size: { type: integer } }
+                required: [hits, misses, size]
+components:
+  schemas:
+    Weather:
+      type: object
+      properties:
+        location: { type: string }
+        temp_c: { type: number }
+        conditions: { type: string }
+        source: { type: string, enum: [cache, upstream] }
+        stale: { type: boolean }
+      required: [location, temp_c, conditions, source, stale]
+    Error:
+      type: object
+      properties: { error: { type: object, properties: { code: { type: string }, message: { type: string }, details: { type: object } }, required: [code, message] } }
+      required: [error]
+  responses:
+    Unavailable: { description: Upstream unavailable and no cached data exists, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
