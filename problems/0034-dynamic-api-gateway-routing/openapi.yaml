@@ -1,0 +1,75 @@
+openapi: 3.0.3
+info:
+  title: 0034 - Dynamic API Gateway Routing
+  description: >
+    Canonical contract for the admin route-management API. The gateway's
+    own catch-all proxy path (ANY /{...path}) forwards per matching route
+    and its response shape depends entirely on the proxied upstream, so it
+    is documented in prose in README.md rather than formally here.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: routes }]
+paths:
+  /admin/routes:
+    post:
+      tags: [routes]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RouteCreateRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/Route" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [routes]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Route" } } } } }
+  /admin/routes/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      tags: [routes]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RouteCreateRequest" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Route" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [routes]
+      responses:
+        "204": { description: Deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+components:
+  schemas:
+    Route:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        path_prefix: { type: string }
+        upstream_url: { type: string, format: uri }
+        inject_headers: { type: object, additionalProperties: { type: string }, nullable: true }
+        cache_ttl_seconds: { type: integer }
+      required: [id, path_prefix, upstream_url, cache_ttl_seconds]
+    RouteCreateRequest:
+      type: object
+      properties:
+        path_prefix: { type: string, minLength: 1 }
+        upstream_url: { type: string, format: uri }
+        inject_headers: { type: object, additionalProperties: { type: string }, nullable: true }
+        cache_ttl_seconds: { type: integer, minimum: 0, default: 0 }
+      required: [path_prefix, upstream_url]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Route not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
