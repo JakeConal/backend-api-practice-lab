@@ -1,0 +1,109 @@
+openapi: 3.0.3
+info:
+  title: 0022 - Bulk CSV Import Pipeline
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: imports }, { name: products }]
+paths:
+  /imports:
+    post:
+      tags: [imports]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties: { file: { type: string, format: binary } }
+              required: [file]
+      responses:
+        "202": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/Import" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "413": { $ref: "#/components/responses/PayloadTooLarge" }
+  /imports/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [imports]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Import" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /imports/{id}/errors:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+    get:
+      tags: [imports]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RowErrorPage" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /products:
+    get:
+      tags: [products]
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ProductPage" } } } }
+components:
+  schemas:
+    Import:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [processing, completed] }
+        total_rows: { type: integer, nullable: true }
+        processed: { type: integer }
+        succeeded: { type: integer }
+        failed: { type: integer }
+      required: [id, status, processed, succeeded, failed]
+    RowError:
+      type: object
+      properties:
+        row_number: { type: integer }
+        raw_row: { type: string }
+        error: { type: string }
+      required: [row_number, raw_row, error]
+    RowErrorPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RowError" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        category: { type: string }
+        price: { type: number }
+      required: [id, name, category, price]
+    ProductPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Product" } }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Invalid CSV header/structure
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Import not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    PayloadTooLarge:
+      description: File exceeds max size
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
