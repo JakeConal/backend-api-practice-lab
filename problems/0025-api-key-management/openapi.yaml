@@ -1,0 +1,97 @@
+openapi: 3.0.3
+info:
+  title: 0025 - API Key Management
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: api-keys }, { name: orders }]
+paths:
+  /api-keys:
+    post:
+      tags: [api-keys]
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ApiKeyCreateRequest" } } }
+      responses:
+        "201": { description: Created (raw_key shown only here), content: { application/json: { schema: { $ref: "#/components/schemas/ApiKeyWithSecret" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    get:
+      tags: [api-keys]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/ApiKey" } } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api-keys/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    delete:
+      tags: [api-keys]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /orders:
+    get:
+      tags: [orders]
+      security: [{ apiKeyAuth: [] }]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { type: object } } } } }
+        "401": { $ref: "#/components/responses/InvalidApiKey" }
+        "403": { $ref: "#/components/responses/InsufficientScope" }
+    post:
+      tags: [orders]
+      security: [{ apiKeyAuth: [] }]
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { type: object } } } }
+        "401": { $ref: "#/components/responses/InvalidApiKey" }
+        "403": { $ref: "#/components/responses/InsufficientScope" }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    apiKeyAuth: { type: apiKey, in: header, name: Authorization, description: "Format: 'ApiKey <raw_key>'" }
+  schemas:
+    ApiKey:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        masked_key: { type: string, example: "sk_live_****1234" }
+        scopes: { type: array, items: { type: string } }
+        revoked: { type: boolean }
+        last_used_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+      required: [id, name, masked_key, scopes, revoked, created_at]
+    ApiKeyWithSecret:
+      allOf:
+        - $ref: "#/components/schemas/ApiKey"
+        - type: object
+          properties: { raw_key: { type: string } }
+          required: [raw_key]
+    ApiKeyCreateRequest:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        scopes: { type: array, items: { type: string }, minItems: 1 }
+      required: [name, scopes]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    Unauthorized:
+      description: Missing/invalid session
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: Key not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InvalidApiKey:
+      description: API key missing, unknown, revoked, or expired
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InsufficientScope:
+      description: Key valid but lacks the required scope
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
