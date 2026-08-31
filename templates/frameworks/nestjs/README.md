@@ -53,6 +53,19 @@ nestjs/
 
 ## Project Initialization
 
+**Fastest path — copy the ready-made, verified scaffold:**
+```bash
+cp -r templates/frameworks/nestjs/scaffold problems/NNNN-slug/implementations/nestjs
+cd problems/NNNN-slug/implementations/nestjs
+npm install
+cp .env.example .env
+```
+See `templates/frameworks/nestjs/scaffold/README.md` for what's included
+and next steps. This scaffold is locally build/test/run verified (Nest 12,
+Vitest + oxlint).
+
+**From scratch instead:**
+
 ```bash
 mkdir -p problems/NNNN-slug/implementations
 cd problems/NNNN-slug/implementations
