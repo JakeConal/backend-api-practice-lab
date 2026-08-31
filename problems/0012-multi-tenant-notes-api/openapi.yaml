@@ -1,0 +1,210 @@
+openapi: 3.0.3
+info:
+  title: 0012 - Multi-Tenant Notes API
+  description: Canonical API contract. All framework implementations must conform to this spec.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags:
+  - name: notes
+paths:
+  /notes:
+    post:
+      tags: [notes]
+      summary: Create a note (scoped to X-Tenant-Id)
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteCreateRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+    get:
+      tags: [notes]
+      summary: List the tenant's notes (paginated, optional search)
+      parameters:
+        - $ref: "#/components/parameters/TenantId"
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated notes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /notes/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      tags: [notes]
+      summary: Get one note (404 if not found OR belongs to another tenant)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [notes]
+      summary: Update a note
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotePatchRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [notes]
+      summary: Soft-delete a note
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "204": { description: Soft-deleted }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /notes/{id}/restore:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: "#/components/parameters/TenantId"
+      - $ref: "#/components/parameters/UserId"
+    post:
+      tags: [notes]
+      summary: Restore a soft-deleted note
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /notes/{id}/audit-log:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+      - $ref: "#/components/parameters/TenantId"
+    get:
+      tags: [notes]
+      summary: List audit entries for a note (works even if soft-deleted)
+      responses:
+        "200":
+          description: Audit log entries, oldest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuditLogEntry" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+components:
+  parameters:
+    TenantId:
+      name: X-Tenant-Id
+      in: header
+      required: true
+      schema: { type: string }
+    UserId:
+      name: X-User-Id
+      in: header
+      required: false
+      schema: { type: string }
+  schemas:
+    Note:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        tenant_id: { type: string }
+        title: { type: string }
+        body: { type: string, nullable: true }
+        deleted: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+      required: [id, tenant_id, title, deleted, created_at, updated_at]
+    NoteCreateRequest:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, maxLength: 10000, nullable: true }
+      required: [title]
+    NotePatchRequest:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, maxLength: 10000, nullable: true }
+      minProperties: 1
+    NotePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Note" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total: { type: integer }
+      required: [items, page, page_size, total]
+    AuditLogEntry:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        note_id: { type: string, format: uuid }
+        tenant_id: { type: string }
+        user_id: { type: string, nullable: true }
+        action: { type: string, enum: [created, updated, deleted, restored] }
+        changes: { type: object, nullable: true }
+        at: { type: string, format: date-time }
+      required: [id, note_id, tenant_id, action, at]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Validation error (including missing X-Tenant-Id)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Note not found or belongs to a different tenant
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
