@@ -1,0 +1,67 @@
+openapi: 3.0.3
+info:
+  title: 0036 - Distributed Cache Invalidation
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: products }, { name: cache }]
+paths:
+  /products/{id}:
+    parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+    get:
+      tags: [products]
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Cache: { schema: { type: string, enum: [HIT, MISS] } }
+          content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+    put:
+      tags: [products]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/ProductUpdateRequest" } } }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Product" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /cache/stats:
+    get:
+      tags: [cache]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/CacheStats" } } } }
+components:
+  schemas:
+    Product:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        price: { type: number }
+      required: [id, name, price]
+    ProductUpdateRequest:
+      type: object
+      properties:
+        name: { type: string }
+        price: { type: number }
+      minProperties: 1
+    CacheStats:
+      type: object
+      properties:
+        instance_id: { type: string }
+        hits: { type: integer }
+        misses: { type: integer }
+        size: { type: integer }
+      required: [instance_id, hits, misses, size]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    NotFound:
+      description: Product not found
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
