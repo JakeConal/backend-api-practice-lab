@@ -1,0 +1,93 @@
+openapi: 3.0.3
+info:
+  title: 0030 - Email Verification Flow
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8080
+tags: [{ name: auth }]
+paths:
+  /register:
+    post:
+      tags: [auth]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RegisterRequest" } } }
+      responses:
+        "201": { description: Created, content: { application/json: { schema: { $ref: "#/components/schemas/UserWithToken" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /verify-email:
+    post:
+      tags: [auth]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/TokenRequest" } } }
+      responses:
+        "200": { description: Verified, content: { application/json: { schema: { $ref: "#/components/schemas/User" } } } }
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /resend-verification:
+    post:
+      tags: [auth]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/EmailRequest" } } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/UserWithToken" } } } }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /posts:
+    post:
+      tags: [auth]
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Created }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotVerified" }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        verified: { type: boolean }
+      required: [id, email, verified]
+    UserWithToken:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          properties: { verification_token: { type: string } }
+          required: [verification_token]
+    RegisterRequest:
+      type: object
+      properties: { email: { type: string, format: email }, password: { type: string, minLength: 8 } }
+      required: [email, password]
+    EmailRequest:
+      type: object
+      properties: { email: { type: string, format: email } }
+      required: [email]
+    TokenRequest:
+      type: object
+      properties: { token: { type: string } }
+      required: [token]
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties: { code: { type: string }, message: { type: string }, details: { type: object } }
+          required: [code, message]
+      required: [error]
+  responses:
+    BadRequest:
+      description: Invalid, expired, or already-consumed token
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: Missing/invalid session
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotVerified:
+      description: Account exists and is authenticated but not email-verified
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    TooManyRequests:
+      description: Resend requested too soon after the previous one
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
